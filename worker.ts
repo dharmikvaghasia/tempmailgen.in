@@ -1,5 +1,3 @@
-import { onRequestGet as robotsTxtGet } from './functions/robots.txt';
-import { onRequestGet as sitemapXmlGet } from './functions/sitemap.xml';
 import { onRequestGet as domainsGet } from './functions/api/domains';
 import { onRequestPost as domainsVerifyPost } from './functions/api/domains/verify';
 import { onRequestPost as inboundPost } from './functions/api/inbound';
@@ -22,14 +20,6 @@ export default {
     const method = request.method.toUpperCase();
 
     try {
-      // Dynamic SEO endpoints
-      if (pathname === '/robots.txt' && method === 'GET') {
-        return robotsTxtGet({ request, env, params: {} });
-      }
-      if (pathname === '/sitemap.xml' && method === 'GET') {
-        return sitemapXmlGet({ request, env, params: {} });
-      }
-
       // Dynamic API routes
       if (pathname === '/api/domains' && method === 'GET') {
         return domainsGet({ request, env, params: {} });
@@ -83,7 +73,7 @@ export default {
       return jsonResponse({ error: 'Temporary server error. Please retry.' }, 500);
     }
 
-    // Everything else (including /ads.txt) serves directly from Cloudflare Static Assets CDN
+    // Everything else (/ads.txt, /robots.txt, /sitemap.xml, etc.) serves from Static Assets CDN
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
