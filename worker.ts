@@ -1,4 +1,3 @@
-import { onRequestGet as adsTxtGet } from './functions/ads.txt';
 import { onRequestGet as robotsTxtGet } from './functions/robots.txt';
 import { onRequestGet as sitemapXmlGet } from './functions/sitemap.xml';
 import { onRequestGet as domainsGet } from './functions/api/domains';
@@ -24,9 +23,6 @@ export default {
 
     try {
       // Dynamic SEO endpoints
-      if (pathname === '/ads.txt' && method === 'GET') {
-        return adsTxtGet({ request, env, params: {} });
-      }
       if (pathname === '/robots.txt' && method === 'GET') {
         return robotsTxtGet({ request, env, params: {} });
       }
@@ -87,7 +83,7 @@ export default {
       return jsonResponse({ error: 'Temporary server error. Please retry.' }, 500);
     }
 
-    // Everything else serves directly from Cloudflare Static Assets CDN
+    // Everything else (including /ads.txt) serves directly from Cloudflare Static Assets CDN
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
