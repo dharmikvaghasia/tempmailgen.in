@@ -1,0 +1,6 @@
+{
+  "name": "CipherInbox",
+  "description": "Encrypted temporary email service with lightning-fast delivery, client-side AES-256-GCM vault protection, and custom domain DNS management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
