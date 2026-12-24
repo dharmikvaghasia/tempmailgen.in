@@ -1,0 +1,20 @@
+name = "tempmailgen-in"
+main = "worker.ts"
+compatibility_date = "2025-07-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = [
+  "/api/*",
+  "/sitemap.xml",
+  "/ads.txt",
+  "/robots.txt"
+]
+
+# Optional: Uncomment after creating a KV namespace in Cloudflare Dashboard
+# (used to persist custom-domain inbound webhook emails & contact tickets globally)
+# [[kv_namespaces]]
+# binding = "INBOX_KV"
+# id = "YOUR_KV_NAMESPACE_ID"

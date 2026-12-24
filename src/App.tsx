@@ -281,10 +281,10 @@ export default function App() {
     })();
   }, [fetchDomains, createMailbox]);
 
-  // Fetch messages for current mailbox
-  const refreshMessages = useCallback(async () => {
+  // Fetch messages for current mailbox (preserving local test emails when stateless edge KV is optional)
+  const refreshMessages = useCallback(async (silent = false) => {
     if (!mailbox) return;
-    setIsLoadingMessages(true);
+    if (!silent) setIsLoadingMessages(true);
     try {
       const res = await fetch('/api/mailbox/messages', {
         headers: { Authorization: `Bearer ${mailbox.sessionId}` },
@@ -292,29 +292,59 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         const incoming = Array.isArray(data.messages) ? (data.messages as EmailMessage[]) : [];
-        setMessages(incoming);
-        if (vaultPassphrase) {
-          persistEncryptedVault(incoming, vaultPassphrase).catch(() => {});
-        }
+        setMessages((prev) => {
+          const incomingIds = new Set(incoming.map((m) => m.id));
+          const preservedTests = prev.filter((m) => m.source === 'test' && !incomingIds.has(m.id));
+          const merged = [...preservedTests, ...incoming].sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          if (vaultPassphrase && merged.length !== prev.length) {
+            persistEncryptedVault(merged, vaultPassphrase).catch(() => {});
+          }
+          return merged;
+        });
       }
     } catch {
-      // Transient network error ignored on manual poll
+      // Transient network error ignored on manual/background poll
     } finally {
-      setIsLoadingMessages(false);
+      if (!silent) setIsLoadingMessages(false);
     }
   }, [mailbox, vaultPassphrase, persistEncryptedVault]);
 
-  // Server-Sent Events subscription for instant ~1s push delivery
+  // Real-time delivery: uses SSE on Express server, automatically switches to fast polling on Cloudflare Pages
   useEffect(() => {
     if (!mailbox?.sessionId || !autoRefreshEnabled) {
       setSseConnected(false);
       return;
     }
 
+    let pollTimer: number | undefined;
+    let closed = false;
     const source = new EventSource(`/api/mailbox/stream?session=${encodeURIComponent(mailbox.sessionId)}`);
+
+    const startPolling = (intervalMs: number) => {
+      if (closed || pollTimer !== undefined) return;
+      setSseConnected(true);
+      pollTimer = window.setInterval(() => {
+        refreshMessages(true);
+      }, Math.max(2000, intervalMs));
+    };
 
     source.addEventListener('connected', () => {
       setSseConnected(true);
+    });
+
+    source.addEventListener('mode', (ev) => {
+      try {
+        const info = JSON.parse((ev as MessageEvent).data) as { mode?: string; intervalMs?: number };
+        if (info.mode === 'poll') {
+          source.close();
+          startPolling(info.intervalMs || 2500);
+        }
+      } catch {
+        source.close();
+        startPolling(2500);
+      }
     });
 
     source.addEventListener('new-message', (ev) => {
@@ -335,14 +365,19 @@ export default function App() {
     });
 
     source.onerror = () => {
-      setSseConnected(false);
+      if (!closed && pollTimer === undefined) {
+        source.close();
+        startPolling(3000);
+      }
     };
 
     return () => {
+      closed = true;
       source.close();
+      if (pollTimer !== undefined) window.clearInterval(pollTimer);
       setSseConnected(false);
     };
-  }, [mailbox?.sessionId, autoRefreshEnabled, showToast, vaultPassphrase, persistEncryptedVault]);
+  }, [mailbox?.sessionId, autoRefreshEnabled, showToast, vaultPassphrase, persistEncryptedVault, refreshMessages]);
 
   // Load full message detail when selected
   const handleSelectMessage = useCallback(
@@ -583,7 +618,9 @@ export default function App() {
               expiryDeadline={expiryDeadline}
               error={inboxError}
               onSelectMessage={handleSelectMessage}
-              onRefreshMessages={refreshMessages}
+              onRefreshMessages={() => {
+                refreshMessages(false);
+              }}
               onToggleAutoRefresh={() => {
                 setAutoRefreshEnabled((prev) => {
                   const next = !prev;
