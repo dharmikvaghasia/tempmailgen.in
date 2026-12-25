@@ -11,6 +11,7 @@ import {
 import { onRequestDelete as mailboxDelete } from './functions/api/mailbox/index';
 import { onRequestGet as mailboxStreamGet } from './functions/api/mailbox/stream';
 import { onRequestPost as mailboxTestDeliverPost } from './functions/api/mailbox/test-deliver';
+import { onRequestGet as sitemapGet } from './functions/sitemap.xml';
 import { jsonResponse, type CfEnv } from './functions/_shared';
 
 export default {
@@ -68,6 +69,10 @@ export default {
 
       if (pathname.startsWith('/api/')) {
         return jsonResponse({ error: 'API endpoint not found.' }, 404);
+      }
+
+      if (pathname === '/sitemap.xml' && method === 'GET') {
+        return sitemapGet({ request, env, params: {} });
       }
     } catch {
       return jsonResponse({ error: 'Temporary server error. Please retry.' }, 500);
