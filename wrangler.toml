@@ -13,8 +13,7 @@ run_worker_first = [
   "/robots.txt"
 ]
 
-# Optional: Uncomment after creating a KV namespace in Cloudflare Dashboard
-# (used to persist custom-domain inbound webhook emails & contact tickets globally)
-# [[kv_namespaces]]
-# binding = "INBOX_KV"
-# id = "YOUR_KV_NAMESPACE_ID"
+# Persists custom-domain inbound webhook emails and contact tickets.
+[[kv_namespaces]]
+binding = "INBOX_KV"
+id = "75060895d18f4b449b5ff587be4b14d9"
