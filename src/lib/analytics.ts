@@ -6,10 +6,14 @@ declare global {
 }
 
 const GA4_ID_RE = /^G-[A-Z0-9]{6,14}$/;
+const DEFAULT_GA4_MEASUREMENT_ID = 'G-3C5D5CHW62';
 let initialized = false;
 
 export function getGa4MeasurementId(): string | null {
-  const raw = (import.meta.env.VITE_GA4_MEASUREMENT_ID || '').trim().toUpperCase();
+  const raw = (
+    import.meta.env.VITE_GA4_MEASUREMENT_ID ||
+    DEFAULT_GA4_MEASUREMENT_ID
+  ).trim().toUpperCase();
   return GA4_ID_RE.test(raw) ? raw : null;
 }
 

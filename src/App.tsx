@@ -77,7 +77,7 @@ export default function App() {
     }
   });
 
-  // Initialize GA4 once (only activates when VITE_GA4_MEASUREMENT_ID is configured)
+  // Initialize GA4 once
   useEffect(() => {
     initGa4();
   }, []);

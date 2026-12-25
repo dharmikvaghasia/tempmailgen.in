@@ -6,6 +6,11 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {
+      minify: 'esbuild' as const,
+      sourcemap: false,
+      target: 'es2020',
+    },
     plugins: [
       react(),
       tailwindcss(),
