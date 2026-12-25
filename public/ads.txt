@@ -1,2 +1,1 @@
-# TempMailGen.in ads.txt configuration
-# google.com, pub-7362852517000948, DIRECT, f08c47fec0942fa0
+google.com, pub-7362852517000948, DIRECT, f08c47fec0942fa0
