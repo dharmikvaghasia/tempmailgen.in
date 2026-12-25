@@ -26,23 +26,31 @@ export async function onRequestPost({ request, env }: CfContext): Promise<Respon
 
   const ticketId = `TMG-${randomHex(3).toUpperCase()}`;
 
-  if (env.INBOX_KV) {
-    try {
-      await env.INBOX_KV.put(
-        `contact:${ticketId}`,
-        JSON.stringify({
-          id: ticketId,
-          name,
-          email,
-          topic: topic.slice(0, 60),
-          message,
-          createdAt: new Date().toISOString(),
-        }),
-        { expirationTtl: 60 * 60 * 24 * 30 }
-      );
-    } catch {
-      // Ignore KV write error
-    }
+  if (!env.INBOX_KV) {
+    return jsonResponse(
+      { error: 'Contact form is temporarily unavailable. Please try again later.' },
+      503
+    );
+  }
+
+  try {
+    await env.INBOX_KV.put(
+      `contact:${ticketId}`,
+      JSON.stringify({
+        id: ticketId,
+        name,
+        email,
+        topic: topic.slice(0, 60),
+        message,
+        createdAt: new Date().toISOString(),
+      }),
+      { expirationTtl: 60 * 60 * 24 * 30 }
+    );
+  } catch {
+    return jsonResponse(
+      { error: 'We could not save your message. Please try again later.' },
+      503
+    );
   }
 
   return jsonResponse(
