@@ -543,27 +543,51 @@ export async function writeKvMessages(env: CfEnv, address: string, messages: Sto
   }
 }
 
+const upstreamWarningTimes = new Map<string, number>();
+
 export async function listMessagesForSession(session: StatelessSession, env: CfEnv): Promise<StoredMessage[]> {
   const localMessages = await readKvMessages(env, session.address);
   let liveMessages: StoredMessage[] = [];
 
+  const warnUpstream = (issue: string, status?: number) => {
+    const key = `${session.provider}:${issue}:${status ?? ''}`;
+    const now = Date.now();
+    if (now - (upstreamWarningTimes.get(key) || 0) < 60_000) return;
+    upstreamWarningTimes.set(key, now);
+    console.warn('Mailbox provider response issue', {
+      provider: session.provider,
+      issue,
+      ...(status === undefined ? {} : { status }),
+    });
+  };
+
   try {
     if (session.provider === 'inboxes') {
       const res = await fetchJsonWithTimeout(`${INBOXES_BASE}/inbox/${encodeURIComponent(session.address)}`, {}, 5000);
-      if (res.ok && res.json && typeof res.json === 'object') {
+      if (!res.ok) {
+        warnUpstream('non-2xx response', res.status);
+      } else if (res.json && typeof res.json === 'object') {
         const msgs = (res.json as Record<string, unknown>).msgs;
         if (Array.isArray(msgs)) {
           liveMessages = msgs
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeInboxesMsg(m, session.address));
+        } else {
+          warnUpstream('unexpected response shape', res.status);
         }
+      } else {
+        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'tempmail_io') {
       const res = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeURIComponent(session.address)}/messages`, {}, 5000);
-      if (res.ok && Array.isArray(res.json)) {
+      if (!res.ok) {
+        warnUpstream('non-2xx response', res.status);
+      } else if (Array.isArray(res.json)) {
         liveMessages = res.json
           .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
           .map((m) => normalizeTempMailIoMsg(m, session.address));
+      } else {
+        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'tempmail_plus') {
       const res = await fetchJsonWithTimeout(
@@ -571,29 +595,41 @@ export async function listMessagesForSession(session: StatelessSession, env: CfE
         {},
         5000
       );
-      if (res.ok && res.json && typeof res.json === 'object') {
+      if (!res.ok) {
+        warnUpstream('non-2xx response', res.status);
+      } else if (res.json && typeof res.json === 'object') {
         const list = (res.json as Record<string, unknown>).mail_list;
         if (Array.isArray(list)) {
           liveMessages = list
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeTempMailPlusMsg(m, session.address));
+        } else {
+          warnUpstream('unexpected response shape', res.status);
         }
+      } else {
+        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'mail_tm' && session.upstreamToken) {
       const res = await fetchJsonWithTimeout(`${MAIL_TM_BASE}/messages?page=1`, {
         headers: { Authorization: `Bearer ${session.upstreamToken}`, Accept: 'application/ld+json' },
       }, 5000);
-      if (res.ok && res.json && typeof res.json === 'object') {
+      if (!res.ok) {
+        warnUpstream('non-2xx response', res.status);
+      } else if (res.json && typeof res.json === 'object') {
         const members = (res.json as Record<string, unknown>)['hydra:member'];
         if (Array.isArray(members)) {
           liveMessages = members
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeMailTmMsg(m, session.address));
+        } else {
+          warnUpstream('unexpected response shape', res.status);
         }
+      } else {
+        warnUpstream('unexpected response shape', res.status);
       }
     }
-  } catch {
-    // Graceful degradation on transient upstream timeout
+  } catch (error) {
+    warnUpstream(error instanceof Error ? error.name : 'unknown fetch error');
   }
 
   return [...localMessages, ...liveMessages].sort(
