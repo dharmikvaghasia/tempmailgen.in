@@ -69,12 +69,22 @@ export const INBOXES_BASE = 'https://inboxes.com/api/v2';
 export const TEMPMAIL_IO_BASE = 'https://api.internal.temp-mail.io/api/v3';
 export const TEMPMAIL_PLUS_BASE = 'https://tempmail.plus/api';
 export const MAIL_TM_BASE = 'https://api.mail.tm';
-export const TEMPMAIL_PLUS_DOMAINS = ['mailto.plus', 'fexpost.com', 'fexbox.org', 'chitthi.in'];
+export const TEMPMAIL_PLUS_DOMAINS = ['fexpost.com', 'rover.info'];
+const CURATED_INBOXES_DOMAINS = new Set(['vomoto.com', 'dropjar.com']);
+const CURATED_TEMPMAIL_IO_MAX = 4;
 
 const UA_HEADERS: Record<string, string> = {
-  'User-Agent': 'Mozilla/5.0 (compatible; TempMailGen/1.0)',
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   Accept: 'application/json',
 };
+
+// temp-mail.io rejects %40 in path params with 400 "Email not found" — keep literal '@'
+export function encodeEmailPath(address: string): string {
+  const [local, domain] = address.split('@');
+  if (!local || !domain) return encodeURIComponent(address);
+  return `${encodeURIComponent(local)}@${encodeURIComponent(domain)}`;
+}
 
 export const SAFE_ID_RE = /^[a-zA-Z0-9._:-]{1,128}$/;
 export const SAFE_LOCAL_PART_RE = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])?$/;
@@ -318,26 +328,42 @@ export async function loadDomainCatalog(force = false): Promise<DomainEntry[]> {
     fetchJsonWithTimeout(`${MAIL_TM_BASE}/domains?page=1`, { headers: { Accept: 'application/ld+json' } }, 4000),
   ]);
 
-  if (inboxesRes.status === 'fulfilled' && inboxesRes.value.ok && inboxesRes.value.json && typeof inboxesRes.value.json === 'object') {
-    const list = (inboxesRes.value.json as Record<string, unknown>).domains;
+  // 1. temp-mail.io (fresh rotating short .com domains with highest OTP deliverability)
+  let tioAdded = 0;
+  if (tempMailIoRes.status === 'fulfilled' && tempMailIoRes.value.ok && tempMailIoRes.value.json && typeof tempMailIoRes.value.json === 'object') {
+    const list = (tempMailIoRes.value.json as Record<string, unknown>).domains;
     if (Array.isArray(list)) {
-      for (const item of list) {
-        if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).qdn === 'string') {
-          pushDomain(String((item as Record<string, unknown>).qdn), 'inboxes');
-        }
+      const publicNames = list
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .filter((rec) => rec.type === 'public' && typeof rec.name === 'string')
+        .map((rec) => String(rec.name).trim().toLowerCase())
+        .filter((d) => CLEAN_SHORT_DOMAIN_RE.test(d) && !isPrivateOrReservedDomain(d))
+        .sort((a, b) => a.length - b.length || a.localeCompare(b));
+      for (const name of publicNames) {
+        if (tioAdded >= CURATED_TEMPMAIL_IO_MAX) break;
+        const before = collected.length;
+        pushDomain(name, 'tempmail_io');
+        if (collected.length > before) tioAdded += 1;
       }
     }
   }
 
-  if (tempMailIoRes.status === 'fulfilled' && tempMailIoRes.value.ok && tempMailIoRes.value.json && typeof tempMailIoRes.value.json === 'object') {
-    const list = (tempMailIoRes.value.json as Record<string, unknown>).domains;
+  // 2. inboxes.com (curated verified short .com domains with full HTML/text detail)
+  if (inboxesRes.status === 'fulfilled' && inboxesRes.value.ok && inboxesRes.value.json && typeof inboxesRes.value.json === 'object') {
+    const list = (inboxesRes.value.json as Record<string, unknown>).domains;
     if (Array.isArray(list)) {
-      for (const item of list) {
-        if (item && typeof item === 'object') {
-          const rec = item as Record<string, unknown>;
-          if (rec.type === 'public' && typeof rec.name === 'string') {
-            pushDomain(rec.name, 'tempmail_io');
-          }
+      const liveInboxes = list
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && typeof (item as Record<string, unknown>).qdn === 'string')
+        .map((item) => String(item.qdn).trim().toLowerCase());
+      for (const qdn of liveInboxes) {
+        if (CURATED_INBOXES_DOMAINS.has(qdn)) {
+          pushDomain(qdn, 'inboxes');
+        }
+      }
+      if (!collected.some((e) => e.provider === 'inboxes')) {
+        for (const qdn of liveInboxes) {
+          if (collected.filter((e) => e.provider === 'inboxes').length >= 2) break;
+          pushDomain(qdn, 'inboxes');
         }
       }
     }
@@ -361,7 +387,6 @@ export async function loadDomainCatalog(force = false): Promise<DomainEntry[]> {
     pushDomain(d, 'tempmail_plus');
   }
 
-  collected.sort((a, b) => a.domain.length - b.domain.length || a.domain.localeCompare(b.domain));
   cachedCatalog = { entries: collected, fetchedAt: now };
   return collected;
 }
@@ -394,11 +419,19 @@ function parseFromHeader(raw: unknown): { name: string; address: string } {
 export function normalizeInboxesMsg(raw: Record<string, unknown>, address: string): StoredMessage {
   const html = typeof raw.html === 'string' ? raw.html : '';
   const text = typeof raw.text === 'string' ? raw.text : '';
-  const from = parseFromHeader(raw.f);
+  const preview = typeof raw.ph === 'string' ? raw.ph : '';
+  const from = Array.isArray(raw.ff) && raw.ff[0] && typeof raw.ff[0] === 'object'
+    ? parseFromHeader(raw.ff[0])
+    : parseFromHeader(raw.f);
   const subject = typeof raw.s === 'string' && raw.s.trim() ? raw.s : '(No subject)';
-  const created = typeof raw.cr === 'string' ? raw.cr : new Date().toISOString();
+  const created = typeof raw.cr === 'string'
+    ? raw.cr
+    : typeof raw.r === 'number'
+      ? new Date(raw.r * 1000).toISOString()
+      : new Date().toISOString();
   const id = String(raw.uid || randomHex(8));
-  const intro = (text || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const intro = (text || preview || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const attCount = Array.isArray(raw.at) ? raw.at.length : Number(raw.at || 0);
   return {
     id,
     mailboxAddress: address,
@@ -409,7 +442,7 @@ export function normalizeInboxesMsg(raw: Record<string, unknown>, address: strin
     text,
     html,
     seen: false,
-    hasAttachments: Boolean(raw.at && Number(raw.at) > 0),
+    hasAttachments: attCount > 0,
     attachments: [],
     createdAt: created,
     source: 'live',
@@ -467,9 +500,17 @@ export function normalizeTempMailPlusMsg(raw: Record<string, unknown>, address: 
   const subject = typeof raw.subject === 'string' && raw.subject.trim() ? raw.subject : '(No subject)';
   const text = typeof raw.text === 'string' ? raw.text : '';
   const html = typeof raw.html === 'string' ? raw.html : '';
-  const rawDate = typeof raw.date === 'string' ? raw.date : new Date().toISOString();
+  const rawDate =
+    typeof raw.timestamp === 'number' && Number.isFinite(raw.timestamp)
+      ? new Date(raw.timestamp * 1000).toISOString()
+      : typeof raw.date === 'string' && raw.date
+        ? raw.date
+        : typeof raw.time === 'string' && raw.time
+          ? raw.time.replace(' ', 'T') + 'Z'
+          : new Date().toISOString();
   const id = String(raw.mail_id || randomHex(8));
   const intro = (text || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const attCount = Number(raw.attachment_count ?? raw.attachments_count ?? 0);
   return {
     id,
     mailboxAddress: address,
@@ -480,7 +521,7 @@ export function normalizeTempMailPlusMsg(raw: Record<string, unknown>, address: 
     text,
     html,
     seen: Boolean(raw.is_new === false),
-    hasAttachments: Number(raw.attachments_count || 0) > 0,
+    hasAttachments: attCount > 0,
     attachments: [],
     createdAt: rawDate,
     source: 'live',
@@ -543,93 +584,57 @@ export async function writeKvMessages(env: CfEnv, address: string, messages: Sto
   }
 }
 
-const upstreamWarningTimes = new Map<string, number>();
-
 export async function listMessagesForSession(session: StatelessSession, env: CfEnv): Promise<StoredMessage[]> {
   const localMessages = await readKvMessages(env, session.address);
   let liveMessages: StoredMessage[] = [];
 
-  const warnUpstream = (issue: string, status?: number) => {
-    const key = `${session.provider}:${issue}:${status ?? ''}`;
-    const now = Date.now();
-    if (now - (upstreamWarningTimes.get(key) || 0) < 60_000) return;
-    upstreamWarningTimes.set(key, now);
-    console.warn('Mailbox provider response issue', {
-      provider: session.provider,
-      issue,
-      ...(status === undefined ? {} : { status }),
-    });
-  };
-
   try {
     if (session.provider === 'inboxes') {
-      const res = await fetchJsonWithTimeout(`${INBOXES_BASE}/inbox/${encodeURIComponent(session.address)}`, {}, 5000);
-      if (!res.ok) {
-        warnUpstream('non-2xx response', res.status);
-      } else if (res.json && typeof res.json === 'object') {
+      const res = await fetchJsonWithTimeout(`${INBOXES_BASE}/inbox/${encodeEmailPath(session.address)}`, {}, 5000);
+      if (res.ok && res.json && typeof res.json === 'object') {
         const msgs = (res.json as Record<string, unknown>).msgs;
         if (Array.isArray(msgs)) {
           liveMessages = msgs
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeInboxesMsg(m, session.address));
-        } else {
-          warnUpstream('unexpected response shape', res.status);
         }
-      } else {
-        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'tempmail_io') {
-      const res = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeURIComponent(session.address)}/messages`, {}, 5000);
-      if (!res.ok) {
-        warnUpstream('non-2xx response', res.status);
-      } else if (Array.isArray(res.json)) {
+      const res = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeEmailPath(session.address)}/messages`, {}, 5000);
+      if (res.ok && Array.isArray(res.json)) {
         liveMessages = res.json
           .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
           .map((m) => normalizeTempMailIoMsg(m, session.address));
-      } else {
-        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'tempmail_plus') {
       const res = await fetchJsonWithTimeout(
-        `${TEMPMAIL_PLUS_BASE}/mails?email=${encodeURIComponent(session.address)}&limit=30&epin=`,
+        `${TEMPMAIL_PLUS_BASE}/mails?email=${encodeEmailPath(session.address)}&limit=30&epin=`,
         {},
         5000
       );
-      if (!res.ok) {
-        warnUpstream('non-2xx response', res.status);
-      } else if (res.json && typeof res.json === 'object') {
+      if (res.ok && res.json && typeof res.json === 'object') {
         const list = (res.json as Record<string, unknown>).mail_list;
         if (Array.isArray(list)) {
           liveMessages = list
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeTempMailPlusMsg(m, session.address));
-        } else {
-          warnUpstream('unexpected response shape', res.status);
         }
-      } else {
-        warnUpstream('unexpected response shape', res.status);
       }
     } else if (session.provider === 'mail_tm' && session.upstreamToken) {
       const res = await fetchJsonWithTimeout(`${MAIL_TM_BASE}/messages?page=1`, {
         headers: { Authorization: `Bearer ${session.upstreamToken}`, Accept: 'application/ld+json' },
       }, 5000);
-      if (!res.ok) {
-        warnUpstream('non-2xx response', res.status);
-      } else if (res.json && typeof res.json === 'object') {
+      if (res.ok && res.json && typeof res.json === 'object') {
         const members = (res.json as Record<string, unknown>)['hydra:member'];
         if (Array.isArray(members)) {
           liveMessages = members
             .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
             .map((m) => normalizeMailTmMsg(m, session.address));
-        } else {
-          warnUpstream('unexpected response shape', res.status);
         }
-      } else {
-        warnUpstream('unexpected response shape', res.status);
       }
     }
-  } catch (error) {
-    warnUpstream(error instanceof Error ? error.name : 'unknown fetch error');
+  } catch {
+    // Graceful degradation on transient upstream timeout
   }
 
   return [...localMessages, ...liveMessages].sort(

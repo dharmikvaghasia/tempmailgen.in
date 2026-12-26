@@ -212,7 +212,13 @@ export function InboxWorkspace({
 
   const otpCodes = useMemo(() => {
     if (!selectedMessage || vaultLocked) return [];
-    return extractOtpCodes(`${selectedMessage.subject}\n${selectedMessage.text}`);
+    const htmlPlain = selectedMessage.html
+      ? selectedMessage.html
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+      : '';
+    return extractOtpCodes(`${selectedMessage.subject}\n${selectedMessage.text}\n${htmlPlain}`);
   }, [selectedMessage, vaultLocked]);
 
   const sandboxedHtml = useMemo(() => {

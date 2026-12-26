@@ -21,12 +21,22 @@ const TEMPMAIL_IO_BASE = 'https://api.internal.temp-mail.io/api/v3';
 const TEMPMAIL_PLUS_BASE = 'https://tempmail.plus/api';
 const MAIL_TM_BASE = 'https://api.mail.tm';
 
-const TEMPMAIL_PLUS_DOMAINS = ['mailto.plus', 'fexpost.com', 'fexbox.org', 'chitthi.in'];
+const TEMPMAIL_PLUS_DOMAINS = ['fexpost.com', 'rover.info'];
+const CURATED_INBOXES_DOMAINS = new Set(['vomoto.com', 'dropjar.com']);
+const CURATED_TEMPMAIL_IO_MAX = 4;
 
 const UA_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (compatible; TempMailGen/1.0)',
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   Accept: 'application/json',
 };
+
+// temp-mail.io rejects %40 in path params with 400 "Email not found" — keep literal '@'
+function encodeEmailPath(address: string): string {
+  const [local, domain] = address.split('@');
+  if (!local || !domain) return encodeURIComponent(address);
+  return `${encodeURIComponent(local)}@${encodeURIComponent(domain)}`;
+}
 
 type ProviderId = 'inboxes' | 'tempmail_io' | 'tempmail_plus' | 'mail_tm' | 'custom';
 
@@ -228,34 +238,49 @@ async function loadDomainCatalog(force = false): Promise<DomainEntry[]> {
     fetchJsonWithTimeout(`${MAIL_TM_BASE}/domains?page=1`, { headers: { Accept: 'application/ld+json' } }, 4000),
   ]);
 
-  // 1. inboxes.com (short clean .com domains)
-  if (inboxesRes.status === 'fulfilled' && inboxesRes.value.ok && inboxesRes.value.json && typeof inboxesRes.value.json === 'object') {
-    const list = (inboxesRes.value.json as Record<string, unknown>).domains;
-    if (Array.isArray(list)) {
-      for (const item of list) {
-        if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).qdn === 'string') {
-          pushDomain(String((item as Record<string, unknown>).qdn), 'inboxes');
-        }
-      }
-    }
-  }
-
-  // 2. temp-mail.io (very short clean .com domains)
+  // 1. temp-mail.io (fresh rotating short .com domains with highest OTP deliverability)
+  let tioAdded = 0;
   if (tempMailIoRes.status === 'fulfilled' && tempMailIoRes.value.ok && tempMailIoRes.value.json && typeof tempMailIoRes.value.json === 'object') {
     const list = (tempMailIoRes.value.json as Record<string, unknown>).domains;
     if (Array.isArray(list)) {
-      for (const item of list) {
-        if (item && typeof item === 'object') {
-          const rec = item as Record<string, unknown>;
-          if (rec.type === 'public' && typeof rec.name === 'string') {
-            pushDomain(rec.name, 'tempmail_io');
-          }
+      const publicNames = list
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .filter((rec) => rec.type === 'public' && typeof rec.name === 'string')
+        .map((rec) => String(rec.name).trim().toLowerCase())
+        .filter((d) => CLEAN_SHORT_DOMAIN_RE.test(d) && !isPrivateOrReservedDomain(d))
+        .sort((a, b) => a.length - b.length || a.localeCompare(b));
+      for (const name of publicNames) {
+        if (tioAdded >= CURATED_TEMPMAIL_IO_MAX) break;
+        const before = collected.length;
+        pushDomain(name, 'tempmail_io');
+        if (collected.length > before) tioAdded += 1;
+      }
+    }
+  }
+
+  // 2. inboxes.com (curated verified short .com domains with full HTML/text detail)
+  if (inboxesRes.status === 'fulfilled' && inboxesRes.value.ok && inboxesRes.value.json && typeof inboxesRes.value.json === 'object') {
+    const list = (inboxesRes.value.json as Record<string, unknown>).domains;
+    if (Array.isArray(list)) {
+      const liveInboxes = list
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && typeof (item as Record<string, unknown>).qdn === 'string')
+        .map((item) => String(item.qdn).trim().toLowerCase());
+      for (const qdn of liveInboxes) {
+        if (CURATED_INBOXES_DOMAINS.has(qdn)) {
+          pushDomain(qdn, 'inboxes');
+        }
+      }
+      // Fallback: if curated names ever rotate out, pick 2 clean short ones
+      if (!collected.some((e) => e.provider === 'inboxes')) {
+        for (const qdn of liveInboxes) {
+          if (collected.filter((e) => e.provider === 'inboxes').length >= 2) break;
+          pushDomain(qdn, 'inboxes');
         }
       }
     }
   }
 
-  // 3. mail.tm (included automatically whenever domains are active)
+  // 3. mail.tm (included automatically whenever active domains return)
   if (mailTmRes.status === 'fulfilled' && mailTmRes.value.ok && mailTmRes.value.json && typeof mailTmRes.value.json === 'object') {
     const members = (mailTmRes.value.json as Record<string, unknown>)['hydra:member'];
     if (Array.isArray(members)) {
@@ -270,13 +295,10 @@ async function loadDomainCatalog(force = false): Promise<DomainEntry[]> {
     }
   }
 
-  // 4. Verified short domains on tempmail.plus
+  // 4. Verified high-deliverability domains on tempmail.plus
   for (const d of TEMPMAIL_PLUS_DOMAINS) {
     pushDomain(d, 'tempmail_plus');
   }
-
-  // Sort shortest, cleanest domains first so UX feels crisp and premium
-  collected.sort((a, b) => a.domain.length - b.domain.length || a.domain.localeCompare(b.domain));
 
   cachedCatalog = { entries: collected, fetchedAt: now };
   return collected;
@@ -297,11 +319,19 @@ function pickNextDomain(entries: DomainEntry[], avoidDomain?: string): DomainEnt
 function normalizeInboxesMsg(raw: Record<string, unknown>, address: string): StoredMessage {
   const html = typeof raw.html === 'string' ? raw.html : '';
   const text = typeof raw.text === 'string' ? raw.text : '';
-  const from = parseFromHeader(raw.f);
+  const preview = typeof raw.ph === 'string' ? raw.ph : '';
+  const from = Array.isArray(raw.ff) && raw.ff[0] && typeof raw.ff[0] === 'object'
+    ? parseFromHeader(raw.ff[0])
+    : parseFromHeader(raw.f);
   const subject = typeof raw.s === 'string' && raw.s.trim() ? raw.s : '(No subject)';
-  const created = typeof raw.cr === 'string' ? raw.cr : new Date().toISOString();
+  const created = typeof raw.cr === 'string'
+    ? raw.cr
+    : typeof raw.r === 'number'
+      ? new Date(raw.r * 1000).toISOString()
+      : new Date().toISOString();
   const id = String(raw.uid || crypto.randomUUID());
-  const intro = (text || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const intro = (text || preview || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const attCount = Array.isArray(raw.at) ? raw.at.length : Number(raw.at || 0);
 
   return {
     id,
@@ -313,7 +343,7 @@ function normalizeInboxesMsg(raw: Record<string, unknown>, address: string): Sto
     text,
     html,
     seen: false,
-    hasAttachments: Boolean(raw.at && Number(raw.at) > 0),
+    hasAttachments: attCount > 0,
     attachments: [],
     createdAt: created,
     source: 'live',
@@ -372,9 +402,17 @@ function normalizeTempMailPlusMsg(raw: Record<string, unknown>, address: string)
   const subject = typeof raw.subject === 'string' && raw.subject.trim() ? raw.subject : '(No subject)';
   const text = typeof raw.text === 'string' ? raw.text : '';
   const html = typeof raw.html === 'string' ? raw.html : '';
-  const rawDate = typeof raw.date === 'string' ? raw.date : new Date().toISOString();
+  const rawDate =
+    typeof raw.timestamp === 'number' && Number.isFinite(raw.timestamp)
+      ? new Date(raw.timestamp * 1000).toISOString()
+      : typeof raw.date === 'string' && raw.date
+        ? raw.date
+        : typeof raw.time === 'string' && raw.time
+          ? raw.time.replace(' ', 'T') + 'Z'
+          : new Date().toISOString();
   const id = String(raw.mail_id || crypto.randomUUID());
   const intro = (text || html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140);
+  const attCount = Number(raw.attachment_count ?? raw.attachments_count ?? 0);
 
   return {
     id,
@@ -386,7 +424,7 @@ function normalizeTempMailPlusMsg(raw: Record<string, unknown>, address: string)
     text,
     html,
     seen: Boolean(raw.is_new === false),
-    hasAttachments: Number(raw.attachments_count || 0) > 0,
+    hasAttachments: attCount > 0,
     attachments: [],
     createdAt: rawDate,
     source: 'live',
@@ -433,7 +471,7 @@ async function listMessagesForSession(session: MailboxSession): Promise<StoredMe
 
   try {
     if (session.provider === 'inboxes') {
-      const res = await fetchJsonWithTimeout(`${INBOXES_BASE}/inbox/${encodeURIComponent(session.address)}`, {}, 5000);
+      const res = await fetchJsonWithTimeout(`${INBOXES_BASE}/inbox/${encodeEmailPath(session.address)}`, {}, 5000);
       if (res.ok && res.json && typeof res.json === 'object') {
         const msgs = (res.json as Record<string, unknown>).msgs;
         if (Array.isArray(msgs)) {
@@ -443,7 +481,7 @@ async function listMessagesForSession(session: MailboxSession): Promise<StoredMe
         }
       }
     } else if (session.provider === 'tempmail_io') {
-      const res = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeURIComponent(session.address)}/messages`, {}, 5000);
+      const res = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeEmailPath(session.address)}/messages`, {}, 5000);
       if (res.ok && Array.isArray(res.json)) {
         liveMessages = res.json
           .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object')
@@ -451,7 +489,7 @@ async function listMessagesForSession(session: MailboxSession): Promise<StoredMe
       }
     } else if (session.provider === 'tempmail_plus') {
       const res = await fetchJsonWithTimeout(
-        `${TEMPMAIL_PLUS_BASE}/mails?email=${encodeURIComponent(session.address)}&limit=30&epin=`,
+        `${TEMPMAIL_PLUS_BASE}/mails?email=${encodeEmailPath(session.address)}&limit=30&epin=`,
         {},
         5000
       );
@@ -566,12 +604,6 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.mail.tm https://api.internal.temp-mail.io https://inboxes.com https://tempmail.plus https://cloudflare-dns.com https://www.google-analytics.com https://www.googletagmanager.com; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
-    );
     next();
   });
 
@@ -756,9 +788,7 @@ ${urls
       let selectedDomain = entry.domain;
 
       if (selectedProvider === 'tempmail_io') {
-        const payload = rawLocalPart
-          ? { name: localPart, domain: selectedDomain }
-          : { min_name_length: 7, max_name_length: 10 };
+        const payload = { name: localPart, domain: selectedDomain };
         const cr = await fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/new`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -947,7 +977,7 @@ ${urls
     }
 
     if (session.provider === 'tempmail_io' && session.upstreamToken) {
-      fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeURIComponent(session.address)}`, {
+      fetchJsonWithTimeout(`${TEMPMAIL_IO_BASE}/email/${encodeEmailPath(session.address)}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: session.upstreamToken }),

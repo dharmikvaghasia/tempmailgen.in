@@ -3,6 +3,7 @@ import {
   SAFE_ID_RE,
   TEMPMAIL_IO_BASE,
   decodeSessionToken,
+  encodeEmailPath,
   fetchJsonWithTimeout,
   jsonResponse,
   type CfContext,
@@ -25,7 +26,7 @@ export async function onRequestDelete({ request, env }: CfContext): Promise<Resp
   try {
     if (session.provider === 'tempmail_io' && session.upstreamToken) {
       await fetchJsonWithTimeout(
-        `${TEMPMAIL_IO_BASE}/email/${encodeURIComponent(session.address)}`,
+        `${TEMPMAIL_IO_BASE}/email/${encodeEmailPath(session.address)}`,
         {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
