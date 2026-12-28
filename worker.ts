@@ -1,6 +1,4 @@
-import { onRequestGet as adsTxtGet } from './functions/ads.txt';
-import { onRequestGet as robotsTxtGet } from './functions/robots.txt';
-import { onRequestGet as sitemapXmlGet } from './functions/sitemap.xml';
+import { handleAdsTxt, handleRobotsTxt, handleSitemapXml } from './functions/_seo';
 import { onRequestGet as domainsGet } from './functions/api/domains';
 import { onRequestPost as domainsVerifyPost } from './functions/api/domains/verify';
 import { onRequestPost as inboundPost } from './functions/api/inbound';
@@ -35,13 +33,13 @@ export default {
 
       // Dynamic SEO endpoints
       if (pathname === '/ads.txt' && method === 'GET') {
-        return adsTxtGet({ request, env, params: {} });
+        return handleAdsTxt({ request, env, params: {} });
       }
       if (pathname === '/robots.txt' && method === 'GET') {
-        return robotsTxtGet({ request, env, params: {} });
+        return handleRobotsTxt({ request, env, params: {} });
       }
       if (pathname === '/sitemap.xml' && method === 'GET') {
-        return sitemapXmlGet({ request, env, params: {} });
+        return handleSitemapXml({ request, env, params: {} });
       }
 
       // Dynamic API routes
