@@ -7,7 +7,8 @@ import type {
   EncryptedEnvelope,
   MailboxInfo,
 } from './types';
-import { GUIDE_ARTICLES, type GuideArticle } from './data/content';
+import { type GuideArticle } from './data/content';
+import { getPagePath, getRouteMeta, parseRoute } from './lib/routes';
 import { initGa4, trackPageView } from './lib/analytics';
 import { computeFingerprint, decryptPayload, encryptPayload } from './lib/crypto';
 import { Header } from './components/Header';
@@ -55,69 +56,68 @@ export default function App() {
     }
   }, [darkMode]);
 
-  // Navigation & Modals (initialized from ?page= and ?article= URL params for SEO crawling)
-  const validPages: ActivePage[] = [
-    'home', 'domains', 'security', 'guides', 'faq', 'privacy', 'terms', 'cookies', 'about', 'contact',
-  ];
-  const [activePage, setActivePage] = useState<ActivePage>(() => {
+  // Navigation & Modals (initialized from clean path-based URLs; supports legacy ?page= redirect)
+  const initialRouteRef = useRef<ReturnType<typeof parseRoute> | null>(null);
+  if (!initialRouteRef.current) {
     try {
-      const p = new URLSearchParams(window.location.search).get('page') as ActivePage | null;
-      return p && validPages.includes(p) ? p : 'home';
+      initialRouteRef.current = parseRoute(window.location.pathname, window.location.search);
     } catch {
-      return 'home';
+      initialRouteRef.current = { page: 'home', article: null, legacyRedirectPath: null, notFound: false };
     }
-  });
-  const [activeArticle, setActiveArticle] = useState<GuideArticle | null>(() => {
-    try {
-      const slug = new URLSearchParams(window.location.search).get('article');
-      if (!slug) return null;
-      return GUIDE_ARTICLES.find((a) => a.id === slug) || null;
-    } catch {
-      return null;
-    }
-  });
+  }
+  const [activePage, setActivePage] = useState<ActivePage>(() => initialRouteRef.current!.page);
+  const [activeArticle, setActiveArticle] = useState<GuideArticle | null>(() => initialRouteRef.current!.article);
 
-  // Initialize GA4 once
+  // Initialize GA4 once (only activates when VITE_GA4_MEASUREMENT_ID is configured)
   useEffect(() => {
     initGa4();
   }, []);
 
-  // Sync shareable URL, document title, and GA4 page_view on route change
+  // Support browser back/forward buttons with clean URLs
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (activePage !== 'home') {
-      params.set('page', activePage);
-    }
-    if (activePage === 'guides' && activeArticle) {
-      params.set('article', activeArticle.id);
-    }
-    const query = params.toString();
-    const nextPath = query ? `/?${query}` : '/';
+    const onPopState = () => {
+      const next = parseRoute(window.location.pathname, window.location.search);
+      setActivePage(next.page);
+      setActiveArticle(next.article);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Sync clean URL, document title, meta description, canonical, OG tags, and GA4 page_view
+  const isFirstRouteSyncRef = useRef(true);
+  useEffect(() => {
+    const nextPath = getPagePath(activePage, activeArticle);
+    const meta = getRouteMeta(activePage, activeArticle);
     try {
-      if (`${window.location.pathname}${window.location.search}` !== nextPath) {
-        window.history.replaceState(null, '', nextPath);
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (isFirstRouteSyncRef.current) {
+        isFirstRouteSyncRef.current = false;
+        if (currentFull !== nextPath) {
+          window.history.replaceState(null, '', nextPath);
+        }
+      } else if (window.location.pathname !== nextPath || window.location.search) {
+        window.history.pushState(null, '', nextPath);
       }
     } catch {
       // Ignore history failure in restricted iframes
     }
 
-    const titles: Record<ActivePage, string> = {
-      home: 'TempMailGen.in – Free Temp Mail, Custom Name & Instant OTP',
-      domains: 'Custom Domains & DNS Verification – TempMailGen.in',
-      security: 'AES-256-GCM Inbox Encryption Vault – TempMailGen.in',
-      guides: activeArticle
-        ? `${activeArticle.title} – TempMailGen.in`
-        : 'Email Privacy & Security Guides – TempMailGen.in',
-      faq: 'Frequently Asked Questions – TempMailGen.in',
-      privacy: 'Privacy Policy – TempMailGen.in',
-      terms: 'Terms of Service – TempMailGen.in',
-      cookies: 'Cookie Policy – TempMailGen.in',
-      about: 'About Us – TempMailGen.in',
-      contact: 'Contact & Support – TempMailGen.in',
+    document.title = meta.title;
+    const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute(attr, value);
     };
-    const nextTitle = titles[activePage];
-    document.title = nextTitle;
-    trackPageView(nextPath, nextTitle);
+    setMeta('meta[name="description"]', 'content', meta.description);
+    setMeta('meta[property="og:title"]', 'content', meta.title);
+    setMeta('meta[property="og:description"]', 'content', meta.description);
+    setMeta('meta[property="og:type"]', 'content', meta.ogType);
+    setMeta('meta[property="og:url"]', 'content', meta.canonical);
+    setMeta('meta[name="twitter:title"]', 'content', meta.title);
+    setMeta('meta[name="twitter:description"]', 'content', meta.description);
+    setMeta('link[rel="canonical"]', 'href', meta.canonical);
+
+    trackPageView(nextPath, meta.title);
   }, [activePage, activeArticle]);
 
   const [showQrModal, setShowQrModal] = useState(false);

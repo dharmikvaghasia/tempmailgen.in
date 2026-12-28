@@ -1,7 +1,8 @@
 import { ArrowRight, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { FAQ_ENTRIES, GUIDE_ARTICLES, type GuideArticle } from '../data/content';
 import type { ActivePage } from '../types';
+import { getPagePath } from '../lib/routes';
 
 interface HomeEditorialProps {
   onNavigate: (page: ActivePage) => void;
@@ -10,6 +11,19 @@ interface HomeEditorialProps {
 
 export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  const handleLink = (e: MouseEvent<HTMLAnchorElement>, page: ActivePage) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleArticleLink = (e: MouseEvent<HTMLAnchorElement>, article: GuideArticle) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onOpenArticle(article);
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-20 pt-14 pb-6">
@@ -41,17 +55,14 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               </p>
             </div>
             <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate('security');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+              <a
+                href="/security"
+                onClick={(e) => handleLink(e, 'security')}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline"
               >
                 <span>Open Encryption Vault</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
             </div>
           </article>
 
@@ -96,17 +107,14 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               </p>
             </div>
             <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate('domains');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+              <a
+                href="/domains"
+                onClick={(e) => handleLink(e, 'domains')}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline"
               >
                 <span>Manage Custom Domains</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
             </div>
           </article>
         </div>
@@ -211,24 +219,21 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               Practical walkthroughs written for everyday privacy and QA engineering teams.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onNavigate('guides');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+          <a
+            href="/guides"
+            onClick={(e) => handleLink(e, 'guides')}
             className="text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
           >
             View all {GUIDE_ARTICLES.length} guides
-          </button>
+          </a>
         </div>
 
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5">
           {GUIDE_ARTICLES.slice(0, 4).map((article) => (
-            <button
+            <a
               key={article.id}
-              type="button"
-              onClick={() => onOpenArticle(article)}
+              href={getPagePath('guides', article)}
+              onClick={(e) => handleArticleLink(e, article)}
               className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-xl p-6 transition-colors flex flex-col justify-between"
             >
               <div>
@@ -245,7 +250,7 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400">
                 Read guide <ArrowRight className="w-3.5 h-3.5" />
               </span>
-            </button>
+            </a>
           ))}
         </div>
       </section>

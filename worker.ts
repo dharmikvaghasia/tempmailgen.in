@@ -1,3 +1,6 @@
+import { onRequestGet as adsTxtGet } from './functions/ads.txt';
+import { onRequestGet as robotsTxtGet } from './functions/robots.txt';
+import { onRequestGet as sitemapXmlGet } from './functions/sitemap.xml';
 import { onRequestGet as domainsGet } from './functions/api/domains';
 import { onRequestPost as domainsVerifyPost } from './functions/api/domains/verify';
 import { onRequestPost as inboundPost } from './functions/api/inbound';
@@ -11,16 +14,36 @@ import {
 import { onRequestDelete as mailboxDelete } from './functions/api/mailbox/index';
 import { onRequestGet as mailboxStreamGet } from './functions/api/mailbox/stream';
 import { onRequestPost as mailboxTestDeliverPost } from './functions/api/mailbox/test-deliver';
-import { onRequestGet as sitemapGet } from './functions/sitemap.xml';
-import { jsonResponse, type CfEnv } from './functions/_shared';
+import { getBaseUrl, jsonResponse, type CfEnv } from './functions/_shared';
+import { parseRoute } from './src/lib/routes';
 
 export default {
   async fetch(request: Request, env: CfEnv): Promise<Response> {
     const url = new URL(request.url);
-    const { pathname } = url;
+    const { pathname, search } = url;
     const method = request.method.toUpperCase();
 
     try {
+      // Permanent 301 redirects for legacy query-parameter URLs (/?page=...&article=...)
+      if ((method === 'GET' || method === 'HEAD') && pathname === '/' && url.searchParams.has('page')) {
+        const parsed = parseRoute(pathname, search);
+        if (parsed.legacyRedirectPath) {
+          const target = `${getBaseUrl(request, env)}${parsed.legacyRedirectPath}`;
+          return Response.redirect(target, 301);
+        }
+      }
+
+      // Dynamic SEO endpoints
+      if (pathname === '/ads.txt' && method === 'GET') {
+        return adsTxtGet({ request, env, params: {} });
+      }
+      if (pathname === '/robots.txt' && method === 'GET') {
+        return robotsTxtGet({ request, env, params: {} });
+      }
+      if (pathname === '/sitemap.xml' && method === 'GET') {
+        return sitemapXmlGet({ request, env, params: {} });
+      }
+
       // Dynamic API routes
       if (pathname === '/api/domains' && method === 'GET') {
         return domainsGet({ request, env, params: {} });
@@ -70,17 +93,28 @@ export default {
       if (pathname.startsWith('/api/')) {
         return jsonResponse({ error: 'API endpoint not found.' }, 404);
       }
-
-      if (pathname === '/sitemap.xml' && method === 'GET') {
-        return sitemapGet({ request, env, params: {} });
-      }
     } catch {
       return jsonResponse({ error: 'Temporary server error. Please retry.' }, 500);
     }
 
-    // Everything else (/ads.txt, /robots.txt, /sitemap.xml, etc.) serves from Static Assets CDN
+    // Serve pre-rendered static assets from Cloudflare CDN (injecting GSC meta on '/' when configured)
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      const gscToken = (env.GSC_VERIFICATION_TOKEN || '').trim();
+      if (
+        pathname === '/' &&
+        /^[a-zA-Z0-9_-]{10,128}$/.test(gscToken) &&
+        (assetRes.headers.get('content-type') || '').includes('text/html')
+      ) {
+        const html = (await assetRes.text()).replace(
+          '<!-- GSC_VERIFICATION_META -->',
+          `<meta name="google-site-verification" content="${gscToken}" />`
+        );
+        const headers = new Headers(assetRes.headers);
+        headers.delete('content-length');
+        return new Response(html, { status: assetRes.status, headers });
+      }
+      return assetRes;
     }
 
     return new Response('Not found', { status: 404 });

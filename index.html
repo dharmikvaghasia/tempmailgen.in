@@ -15,10 +15,7 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
     <meta name="author" content="TempMailGen.in" />
     <meta name="theme-color" content="#1D4ED8" />
-    <meta name="google-site-verification" content="-w6NbyV_yL9eFGf03edEUQk2FN5RIYga0dr8IdZf81c" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="shortcut icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- GSC_VERIFICATION_META -->
     <!-- CANONICAL_LINK -->
 
     <!-- OpenGraph Social Cards -->
@@ -46,100 +43,7 @@
       rel="stylesheet"
     />
 
-    <!-- Schema.org Structured Data: WebApplication -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "TempMailGen.in",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "All",
-        "description": "Free temporary email generator with 1-click copy, 1-second auto-refresh OTP delivery, free custom usernames, 10-minute/1-hour/24-hour expiry options, client-side AES-256-GCM encryption, and custom domain DNS management.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "featureList": [
-          "1-Click Copy and 1-second auto-refresh OTP delivery",
-          "Free custom email username generator (myname@domain)",
-          "Flexible 10 min, 1 hour, 24 hour, and manual expiry controls",
-          "29+ live short public disposable email domains",
-          "Client-side AES-256-GCM inbox encryption",
-          "Sandboxed safe HTML email viewing",
-          "Custom domain MX and TXT DNS verification"
-        ]
-      }
-    </script>
-
-    <!-- Schema.org Structured Data: Organization -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "TempMailGen.in",
-        "url": "https://tempmailgen.in",
-        "description": "Privacy-focused free temporary email generator with custom usernames, 1-second auto-refresh OTP delivery, flexible expiry options, and client-side AES-256-GCM encryption."
-      }
-    </script>
-
-    <!-- Schema.org Structured Data: FAQPage -->
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "What is a temporary encrypted email address?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "A temporary encrypted email address is a disposable inbox you can use to receive verification codes, newsletters, or trial sign-ups without exposing your personal address. TempMailGen.in adds optional client-side AES-256-GCM encryption so saved messages stay locked behind your own passphrase."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How does client-side inbox encryption work?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "When you enable Vault Lock, your browser uses the native Web Crypto API with PBKDF2 (250,000 SHA-256 iterations) to derive a 256-bit AES-GCM key from your passphrase. Encryption and decryption happen exclusively on your device, and your passphrase is never sent to any server."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I connect my own custom domain?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Open the Domains workspace to add your custom domain, review the MX, TXT, SPF, and DMARC records, run live DNS verification, and deploy the provided Cloudflare Email Worker snippet to route incoming messages directly to your private endpoint."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How fast do incoming emails arrive?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "TempMailGen.in uses a persistent server-sent events connection backed by adaptive polling, delivering incoming emails and one-time verification codes to your browser within seconds of arrival."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Are HTML emails safe to open?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Every HTML message is sanitized with DOMPurify and rendered inside an isolated sandboxed iframe with scripts disabled and remote tracking images blocked by default until you explicitly allow them."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I use TempMailGen.in for software testing and QA?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Developers and QA teams regularly use disposable addresses and custom domains to verify registration flows, password reset links, and transactional notifications without polluting real mailboxes."
-            }
-          }
-        ]
-      }
-    </script>
+    <!-- PAGE_JSON_LD -->
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
     <div id="root"></div>

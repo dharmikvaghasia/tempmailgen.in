@@ -5,15 +5,18 @@ compatibility_date = "2025-07-01"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+html_handling = "drop-trailing-slash"
 not_found_handling = "single-page-application"
 run_worker_first = [
+  "/",
   "/api/*",
   "/sitemap.xml",
   "/ads.txt",
   "/robots.txt"
 ]
 
-# Persists custom-domain inbound webhook emails and contact tickets.
-[[kv_namespaces]]
-binding = "INBOX_KV"
-id = "75060895d18f4b449b5ff587be4b14d9"
+# Optional: Uncomment after creating a KV namespace in Cloudflare Dashboard
+# (used to persist custom-domain inbound webhook emails & contact tickets globally)
+# [[kv_namespaces]]
+# binding = "INBOX_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
