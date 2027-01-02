@@ -287,7 +287,7 @@ export function InboxWorkspace({
       {/* Focused Hero Header */}
       <div className="max-w-3xl">
         <h1 className="font-display balance-text text-[clamp(2rem,4vw,3.25rem)] font-bold tracking-tight leading-[1.08] text-slate-900 dark:text-white">
-          Private temporary email, encrypted in your browser
+          Temporary email with optional browser-side vault encryption
         </h1>
         <p className="mt-4 text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-400 max-w-2xl">
           Receive verification codes and signup mail in seconds without exposing your personal address. Add optional AES-256-GCM vault protection or route your own custom domain.

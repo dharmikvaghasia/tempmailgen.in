@@ -132,7 +132,7 @@ export function getRouteMeta(page: ActivePage, article?: GuideArticle | null, or
     home: {
       title: 'TempMailGen.in – Free Temp Mail, Custom Name & Instant OTP',
       description:
-        'Free temporary email generator with 1-click copy, instant auto-refresh OTP, custom email names, 10m/1h/24h expiry options, and AES-256-GCM encryption.',
+        'Free temporary email with custom names, auto-refresh OTP, flexible expiry, and optional browser-side AES-256-GCM encryption for saved messages.',
     },
     domains: {
       title: 'Custom Domains & Live DNS Verification | TempMailGen.in',
@@ -141,14 +141,14 @@ export function getRouteMeta(page: ActivePage, article?: GuideArticle | null, or
       keywords: 'custom domain temp mail, MX verification, Cloudflare email worker, disposable email domain, DNS routing',
     },
     security: {
-      title: 'AES-256-GCM Browser Inbox Encryption Vault | TempMailGen.in',
+      title: 'Browser-Side Encryption for Saved Email | TempMailGen.in',
       description:
-        'Protect saved verification emails locally with client-side AES-256-GCM encryption, PBKDF2-SHA-256 key stretching, and portable encrypted .cipherbox backups.',
+        'Encrypt saved message copies in your browser with AES-256-GCM and PBKDF2-SHA-256. Incoming mail is handled by the delivery provider and is not end-to-end encrypted.',
       keywords: 'AES-256-GCM email encryption, client-side vault lock, PBKDF2 web crypto, encrypted temporary inbox',
     },
     guides: {
-      title: `Email Privacy, Encryption & DNS Guides (${GUIDE_ARTICLES.length}) | TempMailGen.in`,
-      description: `Read ${GUIDE_ARTICLES.length} original guides covering inbox hygiene, OTP privacy, phishing protection, Web Crypto encryption, custom domain DNS setup, and automated QA email testing.`,
+      title: 'Email Privacy, Encryption & DNS Guides | TempMailGen.in',
+      description: 'Practical guides to choosing temporary email safely, inbox privacy, browser encryption, custom domain DNS, and authorized email testing.',
       keywords: 'email privacy guides, temp mail tutorials, DNS authentication guide, phishing prevention, QA email testing',
     },
     faq: {
@@ -323,6 +323,7 @@ function renderFooter(): string {
     <div class="md:col-span-5">
       <a href="/" class="font-display text-lg font-bold text-slate-900 dark:text-white">TempMailGen.in</a>
       <p class="mt-3">Private disposable email with instant OTP delivery, optional client-side AES-256-GCM encryption, and custom domain DNS management.</p>
+      <p class="mt-3">Support: <a href="mailto:support@tempmailgen.in">support@tempmailgen.in</a></p>
     </div>
     <div class="md:col-span-2">
       <h3 class="font-semibold text-slate-900 dark:text-white">Product</h3>
@@ -370,8 +371,8 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
       .join('\n');
     mainHtml = `<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-12">
   <div>
-    <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Private temporary email, encrypted in your browser</h1>
-    <p class="mt-4 text-lg text-slate-600 dark:text-slate-400 max-w-2xl">Receive verification codes and signup mail in seconds without exposing your personal address. Free 1-click copy, auto-refresh OTP, custom email names, 10m/1h/24h expiry options, AES-256-GCM vault protection, and custom domain DNS routing.</p>
+    <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Temporary email with optional browser-side vault encryption</h1>
+    <p class="mt-4 text-lg text-slate-600 dark:text-slate-400 max-w-2xl">Receive verification codes and signup mail without exposing your personal address. Use optional Vault Lock to encrypt saved message copies in your browser; incoming mail is still handled by the delivery provider.</p>
   </div>
   <section>
     <h2>Built to replace cluttered disposable mail websites</h2>
@@ -388,8 +389,23 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
     <ol>
       <li><strong>Generate:</strong> Copy a fresh disposable address on a verified short domain, or edit a custom username for free.</li>
       <li><strong>Receive:</strong> Incoming OTPs and signup links stream straight to your inbox over HTTPS.</li>
-      <li><strong>Encrypt or shred:</strong> Protect important messages with Vault Lock or shred the session anytime.</li>
+      <li><strong>Protect or delete:</strong> Vault Lock protects saved copies in your browser. The site can request inbox deletion, but provider cleanup is best-effort.</li>
     </ol>
+  </section>
+  <section>
+    <h2>Choose an email address based on what you need</h2>
+    <p>A temporary inbox is for low-risk, short-lived interactions. Use an address you control long term whenever you may need future messages or account recovery.</p>
+    <table>
+      <thead><tr><th>Situation</th><th>Better fit</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>One-time download or low-risk signup</td><td>Temporary inbox</td><td>Losing access later should not matter.</td></tr>
+        <tr><td>Subscriptions, receipts, or password resets</td><td>Long-term alias</td><td>You may need future messages or recovery links.</td></tr>
+        <tr><td>Banking, health, work, or identity accounts</td><td>Permanent email account</td><td>Important accounts need durable access and recovery.</td></tr>
+        <tr><td>Testing a system you are authorized to use</td><td>Temporary or dedicated test address</td><td>Keep test messages separate from your personal inbox.</td></tr>
+      </tbody>
+    </table>
+    <p>Vault Lock encrypts saved copies in your browser; it does not encrypt incoming mail at the delivery provider. Expiry asks the provider to remove an inbox, but provider cleanup is best-effort.</p>
+    <p><a href="/guides/using-temporary-email-safely">Read the temporary email safety guide</a></p>
   </section>
   <section>
     <h2>Guides on email privacy &amp; domain routing</h2>
@@ -420,8 +436,8 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
 </section>`;
   } else if (page === 'security') {
     mainHtml = `<section class="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-6">
-  <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Client-side AES-256-GCM encryption vault</h1>
-  <p class="text-lg text-slate-600 dark:text-slate-400">Lock your saved disposable inbox locally in your browser with zero-knowledge cryptography. Your passphrase never leaves your device.</p>
+  <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Browser-side encryption for saved messages</h1>
+  <p class="text-lg text-slate-600 dark:text-slate-400">Vault Lock encrypts saved message copies and exported backups locally in your browser. Incoming mail is handled by the delivery provider first, so this is not end-to-end encryption.</p>
   <section>
     <h2>Cryptographic specifications</h2>
     <ul>
@@ -460,7 +476,7 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
     ).join('\n');
     mainHtml = `<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10">
   <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Practical guides on email privacy, encryption &amp; DNS</h1>
-  <p class="mt-4 text-base text-slate-600 dark:text-slate-400 max-w-2xl">Browse ${GUIDE_ARTICLES.length} original in-depth articles covering inbox hygiene, phishing defense, client-side Web Crypto encryption, custom domain routing, and automated QA email testing.</p>
+  <p class="mt-4 text-base text-slate-600 dark:text-slate-400 max-w-2xl">Find practical guides on inbox hygiene, phishing defense, client-side Web Crypto encryption, custom domain routing, and authorized email testing.</p>
   <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">${list}</div>
 </section>`;
   } else if (page === 'faq') {
@@ -477,6 +493,7 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
     mainHtml = `<section class="max-w-2xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-5">
   <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Contact &amp; Support</h1>
   <p class="text-base text-slate-600 dark:text-slate-400">Questions about custom domain DNS setup, abuse reporting, privacy inquiries, or partnerships? Send us a message using the interactive form below.</p>
+  <p class="text-sm text-slate-600 dark:text-slate-400">Prefer email? Contact us at <a href="mailto:support@tempmailgen.in">support@tempmailgen.in</a>.</p>
   <p class="text-sm text-slate-600 dark:text-slate-400">You can also explore our <a href="/guides">privacy guides</a> or <a href="/faq">FAQ</a> for instant answers.</p>
 </section>`;
   } else {

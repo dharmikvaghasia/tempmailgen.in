@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Menu, X } from 'lucide-react';
 import type { ActivePage } from '../types';
+import { getPagePath } from '../lib/routes';
 
 interface HeaderProps {
   activePage: ActivePage;
@@ -25,27 +26,34 @@ export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavLink = (event: MouseEvent<HTMLAnchorElement>, id: ActivePage) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    handleNav(id);
+  };
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Single-element brand wordmark */}
-        <button
-          type="button"
-          onClick={() => handleNav('home')}
+        <a
+          href={getPagePath('home')}
+          onClick={(event) => handleNavLink(event, 'home')}
           className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
         >
           TempMailGen
-        </button>
+        </a>
 
         {/* Zone 2: 5 clean single-line text navigation links */}
         <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
           {NAV_ITEMS.map((item) => {
             const isActive = activePage === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => handleNav(item.id)}
+                href={getPagePath(item.id)}
+                onClick={(event) => handleNavLink(event, item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`text-sm font-medium whitespace-nowrap shrink-0 transition-colors border-b-2 py-1 ${
                   isActive
                     ? 'text-blue-700 dark:text-blue-400 border-blue-700 dark:border-blue-400'
@@ -53,7 +61,7 @@ export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -85,10 +93,11 @@ export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
         <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B0F17] px-4 py-4">
           <nav aria-label="Mobile" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => handleNav(item.id)}
+                href={getPagePath(item.id)}
+                onClick={(event) => handleNavLink(event, item.id)}
+                aria-current={activePage === item.id ? 'page' : undefined}
                 className={`text-left px-3 py-3 text-sm font-medium rounded-lg transition-colors min-h-[44px] ${
                   activePage === item.id
                     ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
@@ -96,7 +105,7 @@ export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             ))}
             <button
               type="button"

@@ -11,6 +11,7 @@ interface HomeEditorialProps {
 
 export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const safeUseGuide = GUIDE_ARTICLES.find((article) => article.id === 'using-temporary-email-safely');
 
   const handleLink = (e: MouseEvent<HTMLAnchorElement>, page: ActivePage) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -141,9 +142,9 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               body: 'Incoming messages stream straight to your inbox over HTTPS. One-time codes appear ready to copy, while HTML bodies stay sandboxed with tracking pixels blocked.',
             },
             {
-              num: '03. Encrypt or shred',
-              title: 'Protect archives or erase traces',
-              body: 'Lock important test messages with AES-256-GCM Vault Lock, download an encrypted backup, or shred the entire inbox session with a single click.',
+              num: '03. Protect or delete',
+              title: 'Protect saved copies or request deletion',
+              body: 'Vault Lock encrypts saved message copies in your browser. You can also ask the mail provider to delete the inbox; provider cleanup is best-effort.',
             },
           ].map((step) => (
             <div key={step.num} className="space-y-2">
@@ -161,17 +162,17 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
         </div>
       </section>
 
-      {/* 03. Feature Comparison Matrix */}
+      {/* 03. Choosing the right email address */}
       <section aria-labelledby="compare-heading" className="border-t border-slate-200 dark:border-slate-800/80 pt-14">
         <div className="max-w-2xl">
           <h2
             id="compare-heading"
             className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
           >
-            How TempMailGen.in compares to basic temp-mail sites
+            Choose an email address based on what you need
           </h2>
           <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            Designed around privacy engineering, fast reading performance, and clean UX without intrusive pop-ups.
+            A temporary inbox is useful when the interaction is low-risk and short-lived. If you need future access or account recovery, choose an address you control long term.
           </p>
         </div>
 
@@ -179,20 +180,17 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
           <table className="w-full text-left text-sm min-w-[540px]">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-xs text-slate-600 dark:text-slate-400">
-                <th className="py-3.5 px-5 font-semibold">Capability</th>
-                <th className="py-3.5 px-5 font-semibold text-slate-900 dark:text-white">TempMailGen.in</th>
-                <th className="py-3.5 px-5 font-semibold">Standard Temp Mail</th>
+                <th className="py-3.5 px-5 font-semibold">Situation</th>
+                <th className="py-3.5 px-5 font-semibold text-slate-900 dark:text-white">Better fit</th>
+                <th className="py-3.5 px-5 font-semibold">Why</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {[
-                ['1-Click Copy + 1s Auto-Refresh', 'Free · OTP pushes in ~1 second', 'Manual or slow refresh'],
-                ['Custom Email Name (myname@...)', 'Free · Edit inline anytime', 'Paid premium plan only'],
-                ['Expiry Options (10m / 1h / 24h)', 'Free · Live countdown + Extend', 'Fixed 10 minutes only'],
-                ['Short Live Domains', 'Free · 29+ short verified domains', '1–2 blocked domains'],
-                ['Local Inbox Encryption', 'Free · AES-256-GCM (PBKDF2 250k)', 'Plaintext browser storage'],
-                ['Custom Domain Routing', 'Free · Live MX/TXT DNS + Worker', 'Paid upsell or unavailable'],
-                ['HTML Email Safety & Trackers', 'Free · DOMPurify + tracker block', 'Direct DOM / tracking pixels'],
+                ['One-time download or low-risk signup', 'Temporary inbox', 'Losing access later should not matter.'],
+                ['Subscriptions, receipts, or password resets', 'Long-term alias', 'You may need future messages or recovery links.'],
+                ['Banking, health, work, or identity accounts', 'Permanent email account', 'Important accounts need durable access and recovery.'],
+                ['Testing a system you are authorized to use', 'Temporary or dedicated test address', 'Keep test messages separate from your personal inbox.'],
               ].map(([feature, ours, theirs]) => (
                 <tr key={feature}>
                   <td className="py-3.5 px-5 font-medium text-slate-900 dark:text-white">{feature}</td>
@@ -203,9 +201,21 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
             </tbody>
           </table>
         </div>
+        <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+          Vault Lock encrypts saved copies in your browser; it does not encrypt incoming mail at the delivery provider. Expiry asks the provider to remove an inbox, but provider cleanup is best-effort.
+        </p>
+        {safeUseGuide && (
+          <a
+            href={getPagePath('guides', safeUseGuide)}
+            onClick={(e) => handleArticleLink(e, safeUseGuide)}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline"
+          >
+            Read the temporary email safety guide <ArrowRight className="w-4 h-4" />
+          </a>
+        )}
       </section>
 
-      {/* 04. Featured Privacy Guides (Organic SEO Authority) */}
+      {/* 04. Featured privacy guides */}
       <section aria-labelledby="guides-preview-heading" className="border-t border-slate-200 dark:border-slate-800/80 pt-14">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>

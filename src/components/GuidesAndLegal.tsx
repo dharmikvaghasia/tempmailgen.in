@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Search } from 'lucide-react';
 import { FAQ_ENTRIES, GUIDE_ARTICLES, LEGAL_DOCUMENTS, type GuideArticle } from '../data/content';
+import { getPagePath } from '../lib/routes';
 
 interface GuidesViewProps {
   activeArticle: GuideArticle | null;
@@ -29,6 +30,20 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
     });
   }, [selectedCategory, searchQuery]);
 
+  const handleArticleLink = (event: MouseEvent<HTMLAnchorElement>, article: GuideArticle) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onSelectArticle(article);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGuidesLink = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onSelectArticle(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   if (activeArticle) {
     const related = GUIDE_ARTICLES.filter(
       (a) => a.id !== activeArticle.id && a.category === activeArticle.category
@@ -36,14 +51,14 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
 
     return (
       <article className="max-w-3xl mx-auto px-4 sm:px-6 pt-12 pb-10">
-        <button
-          type="button"
-          onClick={() => onSelectArticle(null)}
+        <a
+          href={getPagePath('guides')}
+          onClick={handleGuidesLink}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to all {GUIDE_ARTICLES.length} guides</span>
-        </button>
+        </a>
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {activeArticle.category} · {activeArticle.readTime} · {activeArticle.published}
@@ -75,13 +90,10 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
             </h3>
             <div className="mt-4 space-y-3">
               {related.map((item) => (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectArticle(item);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  href={getPagePath('guides', item)}
+                  onClick={(event) => handleArticleLink(event, item)}
                   className="w-full text-left py-3 px-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-lg transition-colors flex items-center justify-between gap-4"
                 >
                   <span className="text-sm font-medium text-slate-900 dark:text-white">
@@ -90,7 +102,7 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
                   <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
                     {item.readTime}
                   </span>
-                </button>
+                </a>
               ))}
             </div>
           </div>
@@ -107,7 +119,7 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
             Practical guides on email privacy, encryption &amp; DNS
           </h1>
           <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-xl">
-            Browse {GUIDE_ARTICLES.length} original in-depth articles covering inbox hygiene, phishing defense, client-side Web Crypto encryption, custom domain routing, and automated QA email testing.
+            Find practical guides on inbox hygiene, phishing defense, client-side Web Crypto encryption, custom domain routing, and authorized email testing.
           </p>
         </div>
         <div className="lg:col-span-5">
@@ -175,13 +187,10 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
       ) : (
         <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
           {filteredArticles.map((article) => (
-            <button
+            <a
               key={article.id}
-              type="button"
-              onClick={() => {
-                onSelectArticle(article);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              href={getPagePath('guides', article)}
+              onClick={(event) => handleArticleLink(event, article)}
               className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-xl p-6 transition-colors flex flex-col justify-between"
             >
               <div>
@@ -198,7 +207,7 @@ export function GuidesView({ activeArticle, onSelectArticle }: GuidesViewProps) 
               <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 dark:text-blue-400">
                 Read full article <ArrowRight className="w-4 h-4" />
               </span>
-            </button>
+            </a>
           ))}
         </div>
       )}
@@ -330,6 +339,16 @@ export function ContactPageView() {
       </h1>
       <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-slate-400">
         Questions about custom domain DNS setup, abuse reporting, privacy inquiries, or partnerships? Send us a message below.
+      </p>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        Prefer email? Contact us at{' '}
+        <a
+          href="mailto:support@tempmailgen.in"
+          className="font-medium text-blue-700 dark:text-blue-400 hover:underline"
+        >
+          support@tempmailgen.in
+        </a>
+        .
       </p>
 
       {receipt ? (

@@ -454,7 +454,7 @@ export default function App() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${mailbox.sessionId}` },
       }).catch(() => {});
-      showToast('Message deleted');
+      showToast('Message removed; provider deletion is best-effort.');
     },
     [mailbox, selectedMessageId, vaultPassphrase, persistEncryptedVault, showToast]
   );
@@ -472,7 +472,7 @@ export default function App() {
     setSelectedMessageId(null);
     setSelectedMessageDetail(null);
     await createMailbox({ avoidDomain: prevDomain });
-    showToast('Previous inbox shredded. Fresh address issued.');
+    showToast('Inbox deletion requested. Fresh address issued.');
   }, [mailbox, createMailbox, showToast]);
 
   // Reset expiry deadline whenever mailbox changes or expiry window updates

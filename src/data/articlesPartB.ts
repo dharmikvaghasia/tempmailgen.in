@@ -5,8 +5,8 @@ export const ARTICLES_PART_B: GuideArticle[] = [
     id: 'detecting-fake-otp-and-smishing',
     category: 'Email Security',
     title: 'How one-time passcode phishing works and how to defend every account',
-    readTime: '9 min read',
-    published: 'Updated 2026',
+    readTime: '6 min read',
+    published: 'Updated January 2027',
     summary:
       'Learn how scammers trick users into forwarding live verification codes, what real-time proxy phishing looks like, and simple habits that keep accounts safe.',
     sections: [
@@ -29,6 +29,46 @@ export const ARTICLES_PART_B: GuideArticle[] = [
       {
         heading: 'Isolating low-trust OTP trials in a temporary inbox',
         body: 'Using a disposable address for one-time software trials and testing keeps noisy verification traffic cleanly separated from the high-security mailbox tied to your banking and identity accounts.',
+      },
+      {
+        heading: 'Understand what an unsolicited code does and does not mean',
+        body: 'A code you did not request can indicate a mistyped address, a login attempt, or someone testing a password they already know. It does not by itself prove that an attacker signed in. Do not share the code, approve an unexpected sign-in prompt, or follow a link to “cancel” the request. Open the service through a saved bookmark, review account activity, and change a reused or exposed password if the provider shows a genuine attempt. If codes continue arriving, use the service’s official security support instructions and keep a record of the dates.',
+      },
+      {
+        heading: 'Recognize requests to relay a code to another person',
+        body: 'A common manipulation is to claim that a code is needed to verify your identity, stop a fraud attempt, or help a caller fix an account. A one-time code is a temporary proof of control; giving it to another person can authorize the action they initiated. Legitimate support staff should not ask you to read out a sign-in code to cancel a transaction. End an unexpected call and contact the organization using a number from its official website, payment card, or saved contact record.',
+      },
+      {
+        heading: 'Treat links and QR prompts as part of the same sign-in risk',
+        body: 'A fake login page can imitate a real service and relay the password and code in real time. Check the browser’s actual host before entering credentials, not just the logo or page text. Be wary of a QR code that unexpectedly asks you to sign in or approve a device; scanning can open a page on a domain you did not intend to visit. If you did not start the sign-in, close the page and begin again from the service’s official app or bookmarked site.',
+      },
+      {
+        heading: 'Improve account protection beyond email codes',
+        body: 'Use unique passwords and a password manager so one leaked credential cannot unlock unrelated accounts. Where supported, prefer passkeys or security keys that bind authentication to the legitimate site; otherwise use an authenticator application or another provider-supported second factor. Keep recovery codes private and store them securely. Review active sessions and sign-in notifications after a suspicious code. Multi-factor authentication reduces some risks but does not make social engineering impossible, so never approve an action you did not initiate.',
+      },
+      {
+        heading: 'Respond safely if you already shared a code',
+        body: 'Go directly to the real service from a known device and change the password if you can still access the account. Revoke unfamiliar sessions, check recovery email and phone settings, and remove unknown connected applications or forwarding rules. If you cannot sign in, follow the provider’s official recovery process and contact its security team. For financial or work accounts, notify the relevant institution or internal security contact promptly. Do not use a phone number or support link provided only by the person who requested the code.',
+      },
+      {
+        heading: 'Use temporary inboxes only for non-critical verification',
+        body: 'A temporary inbox can be useful for an authorized test or low-risk signup, but it is a poor choice for accounts that hold money, identity details, health information, work access, or recovery options. You may lose access to the inbox, and external mail providers handle the incoming message before it reaches the browser. Do not mistake quick OTP detection for a security control: the important question is whether you initiated the login and trust the destination. Use a durable, protected address for accounts you need to keep.',
+      },
+      {
+        heading: 'Check the account activity before changing credentials',
+        body: 'If an unexpected OTP arrives, open the service through its official app or a saved bookmark and review recent sign-ins and devices. If the provider reports a successful login you do not recognize, change the password from that trusted route, revoke other sessions, and check recovery details. If the event was blocked and the password is unique, continue monitoring and follow the provider’s advice. Do not use the code itself as a reason to click a link in the message or call a number supplied by an unsolicited caller.',
+      },
+      {
+        heading: 'Make a report that helps others respond',
+        body: 'When an OTP scam targets a workplace, family member, or financial account, record the time, communication channel, claimed identity, and requested action. Use the service’s report-phishing option or your organization’s security contact. Avoid forwarding the message to a broad group or posting the code and full link publicly. If money or identity information may be involved, contact the affected institution through a known channel. Prompt reporting helps providers and support teams investigate while limiting further exposure of one-time credentials.',
+      },
+      {
+        heading: 'Agree on a safe family or team verification habit',
+        body: 'Families and small teams can agree that nobody will ask another person to relay a sign-in code over a call or chat. If a request seems to come from a relative or coworker, call them using a number already saved or confirm through the usual work channel. Do not rely on a caller knowing a name, recent event, or partial account detail; that information can be obtained elsewhere. Make it easy for someone to say “I will verify this independently” without embarrassment. A simple shared habit can interrupt an urgent social-engineering request before a code is used.',
+      },
+      {
+        heading: 'Know the difference between a code and proof of identity',
+        body: 'A one-time code usually proves that someone can access a particular inbox, phone, or authenticator at that moment; it does not prove that the person requesting it is an employee, family member, or support agent. Services may use codes for different actions, including sign-in, device enrollment, password reset, or payment confirmation. Read the message context and make sure it matches the action you started. If the wording is vague or the action is unfamiliar, do not enter the code. Contact the service independently and ask what event triggered it.',
       },
     ],
   },

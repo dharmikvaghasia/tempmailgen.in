@@ -32,6 +32,15 @@ export function Footer({ darkMode, onToggleTheme, onNavigate }: FooterProps) {
             <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400 max-w-sm">
               Private disposable email with instant push delivery, optional client-side AES-256-GCM encryption, and custom domain DNS management.
             </p>
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+              Support:{' '}
+              <a
+                href="mailto:support@tempmailgen.in"
+                className="font-medium text-blue-700 dark:text-blue-400 hover:underline"
+              >
+                support@tempmailgen.in
+              </a>
+            </p>
             <button
               type="button"
               onClick={onToggleTheme}

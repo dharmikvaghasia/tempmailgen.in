@@ -169,10 +169,10 @@ export function SecurityVaultView({
       {/* Hero Banner */}
       <div className="max-w-3xl">
         <h1 className="font-display balance-text text-[clamp(1.9rem,3.5vw,2.75rem)] font-bold tracking-tight text-slate-900 dark:text-white leading-[1.12]">
-          Zero-knowledge AES-256-GCM inbox encryption
+          Browser-side encryption for saved messages
         </h1>
         <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-slate-400">
-          Your browser encrypts saved emails before storing them locally or downloading backups. Keys are derived on-device with PBKDF2-SHA-256 (250,000 iterations) and never transmitted over the network.
+          Vault Lock encrypts saved email copies before storing them locally or downloading backups. Keys are derived on-device with PBKDF2-SHA-256 (250,000 iterations) and never transmitted. Incoming mail is still handled by the delivery provider, so this is not end-to-end encryption.
         </p>
       </div>
 
