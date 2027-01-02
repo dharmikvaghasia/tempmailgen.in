@@ -1,6 +1,11 @@
-import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Menu, X } from 'lucide-react';
 import type { ActivePage } from '../types';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
 interface HeaderProps {
   activePage: ActivePage;
@@ -18,6 +23,34 @@ const NAV_ITEMS: Array<{ id: ActivePage; label: string }> = [
 
 export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const onBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch (error) {
+      console.error('App installation prompt failed:', error);
+    } finally {
+      setInstallPrompt(null);
+    }
+  };
 
   const handleNav = (id: ActivePage) => {
     onNavigate(id);
@@ -60,6 +93,17 @@ export function Header({ activePage, onNavigate, onNewAddress }: HeaderProps) {
 
         {/* Zone 3: Single primary action */}
         <div className="flex items-center gap-3 shrink-0">
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={() => void handleInstall()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap min-h-[40px]"
+            >
+              <Download className="w-4 h-4" />
+              <span className="sm:hidden">Install</span>
+              <span className="hidden sm:inline">Install App</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onNewAddress}

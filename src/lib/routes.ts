@@ -1,4 +1,5 @@
 import { FAQ_ENTRIES, GUIDE_ARTICLES, LEGAL_DOCUMENTS, type GuideArticle } from '../data/content.ts';
+import { getPlatformLanding, PLATFORM_LANDINGS, type PlatformLanding } from '../data/platformLandings.ts';
 import type { ActivePage } from '../types.ts';
 
 export const SITE_ORIGIN = 'https://tempmailgen.in';
@@ -28,7 +29,15 @@ export function escapeHtml(str: string): string {
     .replaceAll("'", '&#39;');
 }
 
-export function getPagePath(page: ActivePage, article?: GuideArticle | string | null): string {
+export function getPagePath(
+  page: ActivePage,
+  article?: GuideArticle | string | null,
+  platform?: PlatformLanding | string | null
+): string {
+  if (page === 'home' && platform) {
+    const slug = typeof platform === 'string' ? platform : platform.slug;
+    if (slug) return `/temp-mail-for/${encodeURIComponent(slug)}`;
+  }
   if (page === 'guides' && article) {
     const slug = typeof article === 'string' ? article : article.id;
     if (slug) return `/guides/${encodeURIComponent(slug)}`;
@@ -44,6 +53,7 @@ export function getCanonicalUrl(page: ActivePage, article?: GuideArticle | strin
 export interface ParsedRoute {
   page: ActivePage;
   article: GuideArticle | null;
+  platform: PlatformLanding | null;
   legacyRedirectPath: string | null;
   notFound: boolean;
 }
@@ -62,6 +72,7 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
       return {
         page: legacyPage,
         article: foundArticle,
+        platform: null,
         legacyRedirectPath: getPagePath(legacyPage, foundArticle),
         notFound: false,
       };
@@ -72,7 +83,21 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname || '/';
 
   if (normalized === '/' || normalized === '/index.html') {
-    return { page: 'home', article: null, legacyRedirectPath: null, notFound: false };
+    return { page: 'home', article: null, platform: null, legacyRedirectPath: null, notFound: false };
+  }
+
+  if (normalized.startsWith('/temp-mail-for/')) {
+    let rawSlug = normalized.slice('/temp-mail-for/'.length);
+    try {
+      rawSlug = decodeURIComponent(rawSlug);
+    } catch {
+      return { page: 'home', article: null, platform: null, legacyRedirectPath: null, notFound: true };
+    }
+    const platform = getPlatformLanding(rawSlug);
+    if (platform) {
+      return { page: 'home', article: null, platform, legacyRedirectPath: null, notFound: false };
+    }
+    return { page: 'home', article: null, platform: null, legacyRedirectPath: null, notFound: true };
   }
 
   if (normalized.startsWith('/guides/')) {
@@ -80,22 +105,22 @@ export function parseRoute(pathname: string, search = ''): ParsedRoute {
     try {
       rawSlug = decodeURIComponent(rawSlug);
     } catch {
-      return { page: 'guides', article: null, legacyRedirectPath: null, notFound: true };
+      return { page: 'guides', article: null, platform: null, legacyRedirectPath: null, notFound: true };
     }
     const found = GUIDE_ARTICLES.find((a) => a.id === rawSlug) || null;
     if (found) {
-      return { page: 'guides', article: found, legacyRedirectPath: null, notFound: false };
+      return { page: 'guides', article: found, platform: null, legacyRedirectPath: null, notFound: false };
     }
-    return { page: 'guides', article: null, legacyRedirectPath: null, notFound: true };
+    return { page: 'guides', article: null, platform: null, legacyRedirectPath: null, notFound: true };
   }
 
   for (const [page, path] of Object.entries(STATIC_PAGE_PATHS) as Array<[ActivePage, string]>) {
     if (path !== '/' && normalized === path) {
-      return { page, article: null, legacyRedirectPath: null, notFound: false };
+      return { page, article: null, platform: null, legacyRedirectPath: null, notFound: false };
     }
   }
 
-  return { page: 'home', article: null, legacyRedirectPath: null, notFound: true };
+  return { page: 'home', article: null, platform: null, legacyRedirectPath: null, notFound: true };
 }
 
 export interface RouteMeta {
@@ -108,11 +133,27 @@ export interface RouteMeta {
 }
 
 const DEFAULT_KEYWORDS =
-  'tempmailgen, tempmailgen.in, temp mail, free temporary email, disposable email generator, custom name temp mail, instant OTP email, 1 hour temp mail, 24 hour temp mail, 10 minute mail, encrypted temporary email, AES-256 inbox, custom domain temp mail';
+  'tempmailgen, tempmailgen.in, temp mail, free temporary email, disposable email generator, temp mail with custom name free, instant OTP email, free disposable email for OTP India, 1 hour temp mail, 24 hour temp mail, 10 minute mail, encrypted temporary email, AES-256 inbox, temporary email with custom domain';
 
-export function getRouteMeta(page: ActivePage, article?: GuideArticle | null, origin = SITE_ORIGIN): RouteMeta {
-  const path = getPagePath(page, article);
+export function getRouteMeta(
+  page: ActivePage,
+  article?: GuideArticle | null,
+  origin = SITE_ORIGIN,
+  platform?: PlatformLanding | null
+): RouteMeta {
+  const path = getPagePath(page, article, platform);
   const canonical = `${origin.replace(/\/+$/, '')}${path}`;
+
+  if (platform) {
+    return {
+      title: platform.title,
+      description: platform.description,
+      canonical,
+      path,
+      ogType: 'website',
+      keywords: `${platform.keywords}, ${DEFAULT_KEYWORDS}`,
+    };
+  }
 
   if (page === 'guides' && article) {
     const cleanSummary = article.summary.trim();
@@ -124,7 +165,7 @@ export function getRouteMeta(page: ActivePage, article?: GuideArticle | null, or
       canonical,
       path,
       ogType: 'article',
-      keywords: `${article.category.toLowerCase()}, ${DEFAULT_KEYWORDS}`,
+      keywords: `${article.title.toLowerCase()}, ${article.category.toLowerCase()}, ${DEFAULT_KEYWORDS}`,
     };
   }
 
@@ -195,11 +236,64 @@ export function getRouteMeta(page: ActivePage, article?: GuideArticle | null, or
   };
 }
 
-export function buildStructuredDataJson(page: ActivePage, article?: GuideArticle | null, origin = SITE_ORIGIN): string {
+export function buildStructuredDataJson(
+  page: ActivePage,
+  article?: GuideArticle | null,
+  origin = SITE_ORIGIN,
+  platform?: PlatformLanding | null
+): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const blocks: unknown[] = [];
 
-  if (page === 'guides' && article) {
+  const siteMeta = getRouteMeta(page, article, cleanOrigin, platform);
+  blocks.push({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: SITE_NAME,
+    url: `${cleanOrigin}/`,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'All',
+    description: siteMeta.description,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    featureList: [
+      '1-Click Copy and auto-refresh OTP delivery',
+      'Free custom email username generator',
+      'Flexible 10 minute, 1 hour, and 24 hour expiry controls',
+      'Client-side AES-256-GCM inbox encryption',
+      'Custom domain MX and TXT DNS verification',
+    ],
+  });
+
+  if (platform) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: platform.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+      })),
+    });
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+        { '@type': 'ListItem', position: 2, name: `Temp Mail for ${platform.name}`, item: siteMeta.canonical },
+      ],
+    });
+  }
+
+  if (platform) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: siteMeta.title,
+      description: siteMeta.description,
+      url: siteMeta.canonical,
+      isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: cleanOrigin },
+    });
+  } else if (page === 'guides' && article) {
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'Article',
@@ -235,25 +329,6 @@ export function buildStructuredDataJson(page: ActivePage, article?: GuideArticle
       ],
     });
   } else if (page === 'home') {
-    blocks.push({
-      '@context': 'https://schema.org',
-      '@type': 'WebApplication',
-      name: SITE_NAME,
-      url: `${cleanOrigin}/`,
-      applicationCategory: 'UtilitiesApplication',
-      operatingSystem: 'All',
-      description: getRouteMeta('home', null, cleanOrigin).description,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      featureList: [
-        '1-Click Copy and auto-refresh OTP delivery',
-        'Free custom email username generator (myname@domain)',
-        'Flexible 10 min, 1 hour, 24 hour, and manual expiry controls',
-        'Curated live MX-verified short disposable email domains',
-        'Client-side AES-256-GCM inbox encryption',
-        'Sandboxed safe HTML email viewing',
-        'Custom domain MX and TXT DNS verification',
-      ],
-    });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'Organization',
@@ -355,10 +430,33 @@ function renderFooter(): string {
 
 // Generates full semantic HTML inside <div id="root"> so crawlers read real headings,
 // text content, and crawlable <a href> links directly in the initial HTTP 200 response.
-export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle | null): string {
+export function renderPreRenderedBody(
+  page: ActivePage,
+  article?: GuideArticle | null,
+  platform?: PlatformLanding | null
+): string {
   let mainHtml = '';
 
-  if (page === 'home') {
+  if (platform) {
+    const faqs = platform.faqs
+      .map((faq) => `<section><h2>${escapeHtml(faq.question)}</h2><p>${escapeHtml(faq.answer)}</p></section>`)
+      .join('\n');
+    mainHtml = `<article class="max-w-4xl mx-auto px-4 sm:px-6 pt-10 pb-10 space-y-8">
+  <section aria-label="Temporary inbox">
+    <h1 class="font-display text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Free temporary email for ${escapeHtml(platform.name)}</h1>
+    <p class="mt-4 text-lg text-slate-600 dark:text-slate-400">${escapeHtml(platform.intro)}</p>
+    <p class="mt-4"><a href="/">Open the live temporary inbox</a></p>
+  </section>
+  <section>
+    <h2>Use a temporary inbox for verification testing</h2>
+    <p>Copy an address from the live inbox, use it only where permitted, and check this page for new incoming messages. TempMailGen.in provides a free custom email name, live message updates, and one-click copying of detected codes. Message availability depends on the sender and whether the recipient domain accepts disposable email.</p>
+  </section>
+  <section>
+    <h2>Frequently asked questions</h2>
+    ${faqs}
+  </section>
+</article>`;
+  } else if (page === 'home') {
     const featured = GUIDE_ARTICLES.slice(0, 4)
       .map(
         (a) =>
@@ -367,6 +465,12 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
       .join('\n');
     const faqs = FAQ_ENTRIES.slice(0, 6)
       .map((f) => `<section><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></section>`)
+      .join('\n');
+    const platformLinks = PLATFORM_LANDINGS
+      .map(
+        (item) =>
+          `<li><a href="${escapeHtml(getPagePath('home', null, item))}">${escapeHtml(item.name)} temp mail</a></li>`
+      )
       .join('\n');
     mainHtml = `<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10 space-y-12">
   <div>
@@ -395,6 +499,10 @@ export function renderPreRenderedBody(page: ActivePage, article?: GuideArticle |
     <h2>Guides on email privacy &amp; domain routing</h2>
     <p><a href="/guides">View all ${GUIDE_ARTICLES.length} privacy guides</a></p>
     ${featured}
+  </section>
+  <section>
+    <h2>Temporary email guides by platform</h2>
+    <ul>${platformLinks}</ul>
   </section>
   <section>
     <h2>Frequently asked questions</h2>
@@ -502,12 +610,13 @@ export function injectRouteSeoIntoHtml(
   page: ActivePage,
   article?: GuideArticle | null,
   origin = SITE_ORIGIN,
-  gscToken = ''
+  gscToken = '',
+  platform?: PlatformLanding | null
 ): string {
-  const meta = getRouteMeta(page, article, origin);
+  const meta = getRouteMeta(page, article, origin, platform);
   const safeGsc = /^[a-zA-Z0-9_-]{10,128}$/.test(gscToken) ? gscToken : '';
-  const jsonLd = buildStructuredDataJson(page, article, origin);
-  const bodyHtml = renderPreRenderedBody(page, article);
+  const jsonLd = buildStructuredDataJson(page, article, origin, platform);
+  const bodyHtml = renderPreRenderedBody(page, article, platform);
 
   let html = templateHtml;
 
@@ -539,6 +648,10 @@ export function injectRouteSeoIntoHtml(
     /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
     `<meta property="og:description" content="${escapeHtml(meta.description)}" />`
   );
+  html = html.replace(
+    /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+    `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`
+  );
 
   // Replace Twitter tags
   html = html.replace(
@@ -549,8 +662,12 @@ export function injectRouteSeoIntoHtml(
     /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
     `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
   );
+  html = html.replace(
+    /<meta\s+name="twitter:url"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:url" content="${escapeHtml(meta.canonical)}" />`
+  );
 
-  // Inject self-referencing canonical + og:url
+  // Inject the self-referencing canonical.
   html = html.replace(
     '<!-- CANONICAL_LINK -->',
     `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />\n    <meta property="og:url" content="${escapeHtml(meta.canonical)}" />`
@@ -593,5 +710,11 @@ export function getAllCleanSitemapPaths(): Array<{ path: string; priority: strin
     changefreq: 'monthly',
   }));
 
-  return [...staticEntries, ...articleEntries];
+  const platformEntries = PLATFORM_LANDINGS.map((platform) => ({
+    path: getPagePath('home', null, platform),
+    priority: '0.8',
+    changefreq: 'monthly',
+  }));
+
+  return [...staticEntries, ...articleEntries, ...platformEntries];
 }

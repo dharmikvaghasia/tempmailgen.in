@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GUIDE_ARTICLES } from '../src/data/content.ts';
+import { PLATFORM_LANDINGS } from '../src/data/platformLandings.ts';
 import {
   SITE_ORIGIN,
   STATIC_PAGE_PATHS,
@@ -49,7 +50,7 @@ for (const [page, routePath] of Object.entries(STATIC_PAGE_PATHS) as Array<[Acti
   count += 1;
 }
 
-// 2. Pre-render all 65 guide article routes (/guides/<slug>)
+// 2. Pre-render all guide article routes (/guides/<slug>)
 for (const article of GUIDE_ARTICLES) {
   const routePath = `/guides/${article.id}`;
   const html = injectRouteSeoIntoHtml(template, 'guides', article, origin, gscToken);
@@ -57,7 +58,15 @@ for (const article of GUIDE_ARTICLES) {
   count += 1;
 }
 
-// 3. Emit static clean sitemap.xml (no fake <lastmod> dates)
+// 3. Pre-render platform landing pages with their own metadata and FAQ schema.
+for (const platform of PLATFORM_LANDINGS) {
+  const routePath = `/temp-mail-for/${platform.slug}`;
+  const html = injectRouteSeoIntoHtml(template, 'home', null, origin, gscToken, platform);
+  writeRouteHtml(routePath, html);
+  count += 1;
+}
+
+// 4. Emit static clean sitemap.xml (no fake <lastmod> dates)
 const sitemapEntries = getAllCleanSitemapPaths();
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { FAQ_ENTRIES, GUIDE_ARTICLES, type GuideArticle } from '../data/content';
+import { PLATFORM_LANDINGS } from '../data/platformLandings';
 import type { ActivePage } from '../types';
 import { getPagePath } from '../lib/routes';
 
@@ -202,6 +203,26 @@ export function HomeEditorial({ onNavigate, onOpenArticle }: HomeEditorialProps)
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="platform-guide-heading" className="border-t border-slate-200 dark:border-slate-800/80 pt-14">
+        <h2
+          id="platform-guide-heading"
+          className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white"
+        >
+          Temporary email guides by platform
+        </h2>
+        <div className="mt-5 flex flex-wrap gap-3">
+          {PLATFORM_LANDINGS.map((platform) => (
+            <a
+              key={platform.slug}
+              href={`/temp-mail-for/${platform.slug}`}
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-blue-700 dark:text-blue-400 hover:border-blue-400 dark:hover:border-blue-600"
+            >
+              {platform.name} temp mail
+            </a>
+          ))}
         </div>
       </section>
 

@@ -8,7 +8,8 @@ import type {
   MailboxInfo,
 } from './types';
 import { type GuideArticle } from './data/content';
-import { getPagePath, getRouteMeta, parseRoute } from './lib/routes';
+import { type PlatformLanding } from './data/platformLandings';
+import { getPagePath, getRouteMeta, buildStructuredDataJson, parseRoute } from './lib/routes';
 import { initGa4, trackPageView } from './lib/analytics';
 import { computeFingerprint, decryptPayload, encryptPayload } from './lib/crypto';
 import { Header } from './components/Header';
@@ -20,6 +21,7 @@ import { ContactPageView, FaqPageView, GuidesView, LegalPageView } from './compo
 import { Footer } from './components/Footer';
 import { QrModal } from './components/QrModal';
 import { NewAddressModal } from './components/NewAddressModal';
+import { PlatformLandingView } from './components/PlatformLandingView';
 
 const STORAGE_THEME_KEY = 'tempmailgen-theme';
 const STORAGE_DOMAINS_KEY = 'tempmailgen-custom-domains';
@@ -62,11 +64,12 @@ export default function App() {
     try {
       initialRouteRef.current = parseRoute(window.location.pathname, window.location.search);
     } catch {
-      initialRouteRef.current = { page: 'home', article: null, legacyRedirectPath: null, notFound: false };
+      initialRouteRef.current = { page: 'home', article: null, platform: null, legacyRedirectPath: null, notFound: false };
     }
   }
   const [activePage, setActivePage] = useState<ActivePage>(() => initialRouteRef.current!.page);
   const [activeArticle, setActiveArticle] = useState<GuideArticle | null>(() => initialRouteRef.current!.article);
+  const [activePlatform, setActivePlatform] = useState<PlatformLanding | null>(() => initialRouteRef.current!.platform);
 
   // Initialize GA4 once (only activates when VITE_GA4_MEASUREMENT_ID is configured)
   useEffect(() => {
@@ -79,6 +82,7 @@ export default function App() {
       const next = parseRoute(window.location.pathname, window.location.search);
       setActivePage(next.page);
       setActiveArticle(next.article);
+      setActivePlatform(next.platform);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -87,8 +91,8 @@ export default function App() {
   // Sync clean URL, document title, meta description, canonical, OG tags, and GA4 page_view
   const isFirstRouteSyncRef = useRef(true);
   useEffect(() => {
-    const nextPath = getPagePath(activePage, activeArticle);
-    const meta = getRouteMeta(activePage, activeArticle);
+    const nextPath = getPagePath(activePage, activeArticle, activePlatform);
+    const meta = getRouteMeta(activePage, activeArticle, undefined, activePlatform);
     try {
       const currentFull = `${window.location.pathname}${window.location.search}`;
       if (isFirstRouteSyncRef.current) {
@@ -105,20 +109,45 @@ export default function App() {
 
     document.title = meta.title;
     const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
-      const el = document.querySelector(selector);
-      if (el) el.setAttribute(attr, value);
+      let el = document.querySelector(selector);
+      if (!el) {
+        const linkMatch = selector.match(/^link\[rel="([^"]+)"\]$/);
+        const metaMatch = selector.match(/^meta\[(name|property)="([^"]+)"\]$/);
+        if (linkMatch) {
+          el = document.createElement('link');
+          el.setAttribute('rel', linkMatch[1]);
+        } else if (metaMatch) {
+          el = document.createElement('meta');
+          el.setAttribute(metaMatch[1], metaMatch[2]);
+        } else {
+          return;
+        }
+        document.head.appendChild(el);
+      }
+      el.setAttribute(attr, value);
     };
     setMeta('meta[name="description"]', 'content', meta.description);
+    setMeta('meta[name="keywords"]', 'content', meta.keywords);
     setMeta('meta[property="og:title"]', 'content', meta.title);
     setMeta('meta[property="og:description"]', 'content', meta.description);
     setMeta('meta[property="og:type"]', 'content', meta.ogType);
     setMeta('meta[property="og:url"]', 'content', meta.canonical);
     setMeta('meta[name="twitter:title"]', 'content', meta.title);
     setMeta('meta[name="twitter:description"]', 'content', meta.description);
+    setMeta('meta[name="twitter:url"]', 'content', meta.canonical);
     setMeta('link[rel="canonical"]', 'href', meta.canonical);
 
+    const schemaDocument = new DOMParser().parseFromString(
+      buildStructuredDataJson(activePage, activeArticle, undefined, activePlatform),
+      'text/html'
+    );
+    document.head.querySelectorAll('script[type="application/ld+json"]').forEach((script) => script.remove());
+    schemaDocument.querySelectorAll('script[type="application/ld+json"]').forEach((script) => {
+      document.head.appendChild(script.cloneNode(true));
+    });
+
     trackPageView(nextPath, meta.title);
-  }, [activePage, activeArticle]);
+  }, [activePage, activeArticle, activePlatform]);
 
   const [showQrModal, setShowQrModal] = useState(false);
   const [showNewAddressModal, setShowNewAddressModal] = useState(false);
@@ -579,6 +608,7 @@ export default function App() {
       setSelectedMessageDetail(imported[0]);
     }
     setActivePage('home');
+    setActivePlatform(null);
   };
 
   return (
@@ -587,6 +617,7 @@ export default function App() {
         activePage={activePage}
         onNavigate={(page) => {
           setActivePage(page);
+          setActivePlatform(null);
           if (page !== 'guides') setActiveArticle(null);
         }}
         onNewAddress={() => {
@@ -598,70 +629,81 @@ export default function App() {
       <main className="flex-1">
         {activePage === 'home' && (
           <>
-            <InboxWorkspace
-              mailbox={mailbox}
-              publicDomains={publicDomains}
-              messages={messages}
-              selectedMessageId={selectedMessageId}
-              selectedMessage={selectedMessageDetail}
-              isLoadingMailbox={isLoadingMailbox}
-              isLoadingMessages={isLoadingMessages}
-              isLoadingMessageDetail={isLoadingDetail}
-              isSendingTest={isSendingTest}
-              sseConnected={sseConnected}
-              darkMode={darkMode}
-              vaultEnabled={vaultEnabled}
-              vaultLocked={vaultLocked}
-              vaultPassphrase={vaultPassphrase}
-              autoShred={autoShred}
-              autoRefreshEnabled={autoRefreshEnabled}
-              expiryDeadline={expiryDeadline}
-              error={inboxError}
-              onSelectMessage={handleSelectMessage}
-              onRefreshMessages={() => {
-                refreshMessages(false);
-              }}
-              onToggleAutoRefresh={() => {
-                setAutoRefreshEnabled((prev) => {
-                  const next = !prev;
-                  showToast(next ? 'Auto-refresh enabled (1s live)' : 'Auto-refresh paused');
-                  return next;
-                });
-              }}
-              onQuickNewAddress={() => createMailbox({ avoidDomain: mailbox?.domain })}
-              onSelectDomain={(domain) => createMailbox({ domain })}
-              onSetCustomAddress={(localPart, domain) =>
-                createMailbox({
-                  localPart,
-                  domain,
-                  isCustomDomain: customDomains.some((c) => c.domain === domain),
-                })
-              }
-              onSendTestEmail={handleSendTestEmail}
-              onDeleteMessage={handleDeleteMessage}
-              onShredInbox={handleShredInbox}
-              onOpenQr={() => setShowQrModal(true)}
-              onOpenNewAddress={() => {
-                setModalError(null);
-                setShowNewAddressModal(true);
-              }}
-              onChangeAutoShred={handleChangeAutoShred}
-              onExtendExpiry={handleExtendExpiry}
-              onUnlockVault={handleUnlockVault}
-              onLockVault={handleLockVault}
-              onGoToSecurity={() => {
-                setActivePage('security');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-            <HomeEditorial
-              onNavigate={setActivePage}
-              onOpenArticle={(article) => {
-                setActiveArticle(article);
-                setActivePage('guides');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
+            <div id="live-inbox">
+              <InboxWorkspace
+                mailbox={mailbox}
+                publicDomains={publicDomains}
+                messages={messages}
+                selectedMessageId={selectedMessageId}
+                selectedMessage={selectedMessageDetail}
+                isLoadingMailbox={isLoadingMailbox}
+                isLoadingMessages={isLoadingMessages}
+                isLoadingMessageDetail={isLoadingDetail}
+                isSendingTest={isSendingTest}
+                sseConnected={sseConnected}
+                darkMode={darkMode}
+                vaultEnabled={vaultEnabled}
+                vaultLocked={vaultLocked}
+                vaultPassphrase={vaultPassphrase}
+                autoShred={autoShred}
+                autoRefreshEnabled={autoRefreshEnabled}
+                expiryDeadline={expiryDeadline}
+                error={inboxError}
+                onSelectMessage={handleSelectMessage}
+                onRefreshMessages={() => {
+                  refreshMessages(false);
+                }}
+                onToggleAutoRefresh={() => {
+                  setAutoRefreshEnabled((prev) => {
+                    const next = !prev;
+                    showToast(next ? 'Auto-refresh enabled (1s live)' : 'Auto-refresh paused');
+                    return next;
+                  });
+                }}
+                onQuickNewAddress={() => createMailbox({ avoidDomain: mailbox?.domain })}
+                onSelectDomain={(domain) => createMailbox({ domain })}
+                onSetCustomAddress={(localPart, domain) =>
+                  createMailbox({
+                    localPart,
+                    domain,
+                    isCustomDomain: customDomains.some((c) => c.domain === domain),
+                  })
+                }
+                onSendTestEmail={handleSendTestEmail}
+                onDeleteMessage={handleDeleteMessage}
+                onShredInbox={handleShredInbox}
+                onOpenQr={() => setShowQrModal(true)}
+                onOpenNewAddress={() => {
+                  setModalError(null);
+                  setShowNewAddressModal(true);
+                }}
+                onChangeAutoShred={handleChangeAutoShred}
+                onExtendExpiry={handleExtendExpiry}
+                onUnlockVault={handleUnlockVault}
+                onLockVault={handleLockVault}
+                onGoToSecurity={() => {
+                  setActivePage('security');
+                  setActivePlatform(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            </div>
+            {activePlatform ? (
+              <PlatformLandingView platform={activePlatform} />
+            ) : (
+              <HomeEditorial
+                onNavigate={(page) => {
+                  setActivePlatform(null);
+                  setActivePage(page);
+                }}
+                onOpenArticle={(article) => {
+                  setActiveArticle(article);
+                  setActivePage('guides');
+                  setActivePlatform(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
           </>
         )}
 
@@ -682,6 +724,7 @@ export default function App() {
               const ok = await createMailbox({ domain, isCustomDomain: isCustom });
               if (ok) {
                 setActivePage('home');
+                setActivePlatform(null);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }
             }}

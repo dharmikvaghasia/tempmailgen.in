@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "TempMailGen.in - Temporary Email",
+  "short_name": "TempMailGen",
+  "description": "Free temporary email with custom names, live OTP inbox, flexible expiry, and optional browser-side encryption.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
